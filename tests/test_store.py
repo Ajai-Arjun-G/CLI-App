@@ -62,6 +62,16 @@ def test_buy_rejected_without_points(store):
     assert store.purchases() == []
 
 
+def test_todays_tasks_hides_old_and_future_one_offs(store):
+    old = store.add_task("Old", 5)
+    store.complete_task(old, TODAY - timedelta(days=2))
+    store.add_task("Future", 5, due_date=(TODAY + timedelta(days=3)).isoformat())
+    now = store.add_task("Now", 5)
+    store.add_task("Daily", 5, recurrence="daily")
+    store.complete_task(now, TODAY)
+    assert {t["title"] for t in store.todays_tasks(TODAY)} == {"Now", "Daily"}
+
+
 def test_goal_progress_and_streak(store):
     goal = store.add_goal("Fit")
     a = store.add_task("A", 5, goal, "daily")

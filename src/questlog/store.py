@@ -86,6 +86,22 @@ class Store:
         ).fetchall()
         return [dict(r) for r in rows]
 
+    def todays_tasks(self, today: date) -> list[dict]:
+        """Tasks relevant today: repeating ones, and one-offs that are due, open, or finished today."""
+        iso = today.isoformat()
+        finished_today = {
+            r[0] for r in self.conn.execute("SELECT task_id FROM completions WHERE completed_on = ?", (iso,))
+        }
+        result = []
+        for task in self.tasks(today):
+            if task["recurrence"] == "none":
+                if task["done"] and task["id"] not in finished_today:
+                    continue
+                if task["due_date"] and task["due_date"] > iso:
+                    continue
+            result.append(task)
+        return result
+
     def complete_task(self, task_id: int, today: date) -> int:
         """Mark a task done for the current period and award its points."""
         task = next((t for t in self.tasks(today) if t["id"] == task_id), None)

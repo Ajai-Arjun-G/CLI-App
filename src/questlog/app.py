@@ -4,22 +4,23 @@ from datetime import date, timedelta
 
 from rich.text import Text
 from textual.app import App, ComposeResult
-from textual.containers import Horizontal, VerticalScroll
+from textual.binding import Binding
+from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.widgets import (
+    ContentSwitcher,
     DataTable,
     Footer,
-    Header,
     Label,
+    ListView,
     Select,
-    Sparkline,
     Static,
-    TabbedContent,
-    TabPane,
 )
 from textual_plotext import PlotextPlot
 
 from questlog.forms import ConfirmScreen, Field, FormScreen
 from questlog.store import QuestError, Store
+from questlog.theme import QUESTLOG_THEME
+from questlog.today import PAGES, NavBar, TodayPage, bar
 
 PERIODS = {"week": 7, "month": 30}
 
@@ -32,11 +33,57 @@ def bar(done: int, total: int, width: int = 24) -> str:
 class QuestLogApp(App):
     TITLE = "QuestLog"
     CSS = """
-    TabbedContent { height: 1fr; }
+    Screen { background: $background; }
+    ContentSwitcher { height: 1fr; padding: 0 2; }
     DataTable { height: 1fr; }
-    #summary { padding: 1 2; background: $boost; margin-bottom: 1; }
-    #goalbars { padding: 1 2; }
-    Sparkline { height: 5; margin: 0 2; }
+
+    NavBar { dock: top; height: 3; margin: 1 0 0 0; align: center middle; }
+    #nav-pill { width: auto; height: 3; background: $ql-lavender; padding: 0 1; }
+    NavItem { width: auto; height: 3; padding: 0 3; content-align: center middle; color: $ql-indigo; }
+    NavItem:hover { background: $ql-cream; }
+    NavItem.-active { background: $ql-indigo; color: $ql-cream; text-style: bold; }
+
+    TodayPage { height: 1fr; padding-top: 1; }
+    .card { background: $surface; border: round $ql-sage; padding: 0 1; height: auto; }
+    .card { border-title-color: $ql-indigo; border-title-style: bold; }
+    #hero { background: $ql-indigo; color: $ql-cream; padding: 1 3; height: auto; margin-bottom: 1; }
+    #hero-title { text-style: bold; }
+    #hero-sub { color: $ql-lavender; }
+    #hero-next { background: $ql-lavender; color: $ql-navy; width: auto; padding: 0 2; margin-top: 0; }
+    #stats { height: 6; margin-bottom: 1; }
+    .stat { width: 1fr; height: 6; padding: 0 2; margin-right: 1; }
+    .stat:last-child { margin-right: 0; }
+    .stat .caption { text-style: bold; }
+    .stat Digits { width: 1fr; }
+    .stat.done { background: $ql-blue-soft; color: $ql-navy; }
+    .stat.points { background: $ql-yellow; color: $ql-navy; }
+    .stat.streak { background: $ql-red; color: $ql-cream; }
+    .stat.todo { background: $ql-lavender; color: $ql-indigo; }
+    #today-main { height: auto; }
+    #today-left { width: 2fr; height: auto; min-height: 12; }
+    #today-right { width: 1fr; min-width: 36; margin-left: 2; height: auto; }
+    #today-list { background: transparent; height: auto; max-height: 20; }
+    #today-list > ListItem { background: transparent; color: $foreground; height: 3; padding: 0 1; }
+    #today-list > ListItem.-highlight { background: $ql-lavender; color: $ql-navy; }
+    #today-list:focus > ListItem.-highlight { background: $ql-indigo; color: $ql-cream; }
+    #today-list:focus > ListItem.-highlight .t-pts { color: $ql-yellow; }
+    #today-list:focus > ListItem.-highlight .t-goal { background: $ql-cream; }
+    .row { height: 3; align-vertical: middle; }
+    .row Label { height: 1; }
+    .mark { width: 3; }
+    .t-title { width: 1fr; }
+    .t-goal { background: $ql-lavender; color: $ql-indigo; padding: 0 1; margin-right: 2; }
+    .t-pts { color: $ql-red; text-style: bold; width: 6; text-align: right; }
+    #week { height: 6; padding: 0; }
+    .day { width: 1fr; height: 4; content-align: center middle; text-align: center; margin: 0 0; }
+    .day.-today { background: $ql-indigo; color: $ql-cream; text-style: bold; }
+    .day.-future { color: $ql-sage; }
+    #progress { height: 4; margin-top: 1; }
+    #trend { margin-top: 1; height: 4; }
+    Sparkline { height: 2; width: 1fr; }
+    Sparkline > .sparkline--max-color { color: $ql-red; }
+    Sparkline > .sparkline--min-color { color: $ql-yellow; }
+
     .heading { text-style: bold; color: $text-primary; padding: 1 2 0 2; }
     #history-title { margin-top: 1; }
     #history { height: 8; }
@@ -51,44 +98,42 @@ class QuestLogApp(App):
         ("c", "complete", "Complete"),
         ("b", "buy", "Buy"),
         ("x", "delete_task", "Delete task"),
-        ("1", "tab('dashboard')", "Dashboard"),
-        ("2", "tab('tasks')", "Tasks"),
-        ("3", "tab('goals')", "Goals"),
-        ("4", "tab('notes')", "Notes"),
-        ("5", "tab('shop')", "Shop"),
-        ("6", "tab('reports')", "Reports"),
+        Binding("1", "tab('today')", "Today", show=False),
+        Binding("2", "tab('tasks')", "Tasks", show=False),
+        Binding("3", "tab('goals')", "Goals", show=False),
+        Binding("4", "tab('notes')", "Notes", show=False),
+        Binding("5", "tab('shop')", "Shop", show=False),
+        Binding("6", "tab('reports')", "Reports", show=False),
+        ("left_square_bracket", "step(-1)", "Prev page"),
+        ("right_square_bracket", "step(1)", "Next page"),
         ("q", "quit", "Quit"),
     ]
 
     def __init__(self, store: Store) -> None:
         super().__init__()
         self.store = store
+        self.register_theme(QUESTLOG_THEME)
+        self.theme = QUESTLOG_THEME.name
 
     @property
     def today(self) -> date:
         return date.today()
 
     def compose(self) -> ComposeResult:
-        yield Header()
-        with TabbedContent(id="tabs"):
-            with TabPane("Dashboard", id="dashboard"):
-                with VerticalScroll():
-                    yield Static(id="summary")
-                    yield Label("Points earned, last 14 days", classes="heading")
-                    yield Sparkline([], id="spark")
-                    yield Label("Goal progress", classes="heading")
-                    yield Static(id="goalbars")
-            with TabPane("Tasks", id="tasks"):
+        yield NavBar()
+        with ContentSwitcher(initial="today", id="pages"):
+            yield TodayPage(id="today")
+            with Vertical(id="tasks"):
                 yield DataTable(id="tasks-table", cursor_type="row", zebra_stripes=True)
-            with TabPane("Goals", id="goals"):
+            with Vertical(id="goals"):
                 yield DataTable(id="goals-table", cursor_type="row", zebra_stripes=True)
-            with TabPane("Notes", id="notes"):
+            with Vertical(id="notes"):
                 yield DataTable(id="notes-table", cursor_type="row", zebra_stripes=True)
-            with TabPane("Shop", id="shop"):
+            with Vertical(id="shop"):
                 yield DataTable(id="shop-table", cursor_type="row", zebra_stripes=True)
                 yield Label("Purchase history", classes="heading", id="history-title")
                 yield DataTable(id="history", cursor_type="row")
-            with TabPane("Reports", id="reports"):
+            with Vertical(id="reports"):
                 with VerticalScroll():
                     with Horizontal(id="report-top"):
                         yield Label("Period")
@@ -109,11 +154,17 @@ class QuestLogApp(App):
         self.query_one("#notes-table", DataTable).add_columns("When", "About", "Note")
         self.query_one("#shop-table", DataTable).add_columns("Prize", "Cost", "Stock", "Status")
         self.query_one("#history", DataTable).add_columns("Date", "Prize", "Cost")
+        self.query_one(NavBar).set_active("today")
         self.refresh_all()
 
     # Refresh
+    @property
+    def page(self) -> str:
+        return self.query_one(ContentSwitcher).current or "today"
+
     def refresh_all(self) -> None:
-        self.refresh_dashboard()
+        self.sub_title = f"{self.store.balance()} pts"
+        self.query_one(TodayPage).update_from(self.store, self.today)
         self.refresh_tasks()
         self.refresh_goals()
         self.refresh_notes()
@@ -133,25 +184,6 @@ class QuestLogApp(App):
         if not table.row_count:
             return None
         return int(table.coordinate_to_cell_key(table.cursor_coordinate).row_key.value)
-
-    def refresh_dashboard(self) -> None:
-        today = self.today
-        balance = self.store.balance()
-        streak = self.store.streak(today)
-        tasks = self.store.tasks(today)
-        done = sum(t["done"] for t in tasks)
-        self.sub_title = f"{balance} pts  |  streak {streak} d"
-        self.query_one("#summary", Static).update(
-            f"[b]Balance:[/b] {balance} pts    [b]Streak:[/b] {streak} day(s)    "
-            f"[b]Tasks done:[/b] {done}/{len(tasks)}\n[dim]{bar(done, len(tasks), 40)}[/dim]"
-        )
-        series = self.store.points_by_day(today - timedelta(days=13), today)
-        self.query_one("#spark", Sparkline).data = [float(v) for _, v in series]
-        lines = Text()
-        for g in self.store.goal_progress(today):
-            pct = round(100 * g["done"] / g["total"]) if g["total"] else 0
-            lines.append(f"{g['title']:<24} {bar(g['done'], g['total'])} {pct:>3}%\n")
-        self.query_one("#goalbars", Static).update(lines if lines.plain else "No goals yet. Press n on the Goals tab.")
 
     def refresh_tasks(self) -> None:
         rows = [
@@ -231,17 +263,29 @@ class QuestLogApp(App):
 
     # Actions
     def action_tab(self, tab: str) -> None:
-        self.query_one(TabbedContent).active = tab
+        self.query_one(ContentSwitcher).current = tab
+        self.query_one(NavBar).set_active(tab)
+
+    def action_step(self, delta: int) -> None:
+        pages = [p for p, _ in PAGES]
+        self.action_tab(pages[(pages.index(self.page) + delta) % len(pages)])
 
     def action_new(self) -> None:
         {
             "goals": self.new_goal,
             "notes": self.new_note,
             "shop": self.new_prize,
-        }.get(self.query_one(TabbedContent).active, self.new_task)()
+        }.get(self.page, self.new_task)()
+
+    def _selected_task(self) -> int | None:
+        if self.page == "today":
+            return self.query_one(TodayPage).selected_task
+        if self.page == "tasks":
+            return self._selected("#tasks-table")
+        return None
 
     def action_complete(self) -> None:
-        task_id = self._selected("#tasks-table")
+        task_id = self._selected_task()
         if task_id is None:
             return
         try:
@@ -253,8 +297,8 @@ class QuestLogApp(App):
         self.refresh_all()
 
     def action_delete_task(self) -> None:
-        task_id = self._selected("#tasks-table")
-        if task_id is None or self.query_one(TabbedContent).active != "tasks":
+        task_id = self._selected_task()
+        if task_id is None:
             return
 
         def after(confirmed: bool | None) -> None:
@@ -265,6 +309,8 @@ class QuestLogApp(App):
         self.push_screen(ConfirmScreen("Delete this task?"), after)
 
     def action_buy(self) -> None:
+        if self.page != "shop":
+            return
         prize_id = self._selected("#shop-table")
         if prize_id is None:
             return
@@ -282,6 +328,10 @@ class QuestLogApp(App):
             self.refresh_all()
 
         self.push_screen(ConfirmScreen(f"Buy {prize['name']} for {prize['cost']} pts?"), after)
+
+    def on_list_view_selected(self, event: ListView.Selected) -> None:
+        if event.list_view.id == "today-list":
+            self.action_complete()
 
     def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
         if event.data_table.id == "tasks-table":
