@@ -1,0 +1,29 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "questlog"
+version = "0.1.0"
+description = "Goals, daily tasks, points and a prize shop in a full-screen terminal app."
+requires-python = ">=3.11"
+dependencies = [
+    "textual>=8.0",
+    "textual-plotext>=1.0",
+    "typer>=0.12",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.23"]
+
+[project.scripts]
+questlog = "questlog.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/questlog"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
