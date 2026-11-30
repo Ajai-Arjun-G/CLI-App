@@ -262,6 +262,18 @@ class Store:
             "by_goal": [dict(r) for r in by_goal],
         }
 
+    # Settings
+    def get_setting(self, key: str, default: str) -> str:
+        row = self.conn.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+        return row[0] if row else default
+
+    def set_setting(self, key: str, value: str) -> None:
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                (key, value),
+            )
+
     # First-run sample data
     def seed_if_empty(self) -> None:
         if self.conn.execute("SELECT COUNT(*) FROM goals").fetchone()[0] or self.prizes():

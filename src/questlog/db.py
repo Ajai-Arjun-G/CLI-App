@@ -60,6 +60,9 @@ MIGRATIONS = [
     CREATE INDEX idx_ledger_day ON ledger(day);
     CREATE INDEX idx_completions_on ON completions(completed_on);
     """,
+    """
+    CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    """,
 ]
 
 

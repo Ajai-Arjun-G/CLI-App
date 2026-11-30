@@ -19,15 +19,10 @@ from textual_plotext import PlotextPlot
 
 from questlog.forms import ConfirmScreen, Field, FormScreen
 from questlog.store import QuestError, Store
-from questlog.theme import QUESTLOG_THEME
+from questlog.themes import DEFAULT, LABELS, THEMES
 from questlog.today import PAGES, NavBar, TodayPage, bar
 
 PERIODS = {"week": 7, "month": 30}
-
-
-def bar(done: int, total: int, width: int = 24) -> str:
-    filled = round(width * done / total) if total else 0
-    return "█" * filled + "░" * (width - filled)
 
 
 class QuestLogApp(App):
@@ -38,51 +33,46 @@ class QuestLogApp(App):
     DataTable { height: 1fr; }
 
     NavBar { dock: top; height: 3; margin: 1 0 0 0; align: center middle; }
-    #nav-pill { width: auto; height: 3; background: $ql-lavender; padding: 0 1; }
-    NavItem { width: auto; height: 3; padding: 0 3; content-align: center middle; color: $ql-indigo; }
-    NavItem:hover { background: $ql-cream; }
-    NavItem.-active { background: $ql-indigo; color: $ql-cream; text-style: bold; }
+    #nav-pill { width: auto; height: 3; background: $ql-soft; padding: 0 1; }
+    NavItem { width: auto; height: 3; padding: 0 3; content-align: center middle; color: $ql-ink; }
+    NavItem:hover { text-style: underline; }
+    NavItem.-active { background: $ql-accent; color: $ql-on-accent; text-style: bold; }
 
     TodayPage { height: 1fr; padding-top: 1; }
-    .card { background: $surface; border: round $ql-sage; padding: 0 1; height: auto; }
-    .card { border-title-color: $ql-indigo; border-title-style: bold; }
-    #hero { background: $ql-indigo; color: $ql-cream; padding: 1 3; height: auto; margin-bottom: 1; }
+    .card { background: $surface; border: round $ql-border; padding: 0 1; height: auto; }
+    .card { border-title-color: $ql-accent-text; border-title-style: bold; }
+    #hero { background: $ql-accent; color: $ql-on-accent; padding: 1 3; height: auto; margin-bottom: 1; }
     #hero-title { text-style: bold; }
-    #hero-sub { color: $ql-lavender; }
-    #hero-next { background: $ql-lavender; color: $ql-navy; width: auto; padding: 0 2; margin-top: 0; }
+    #hero-next { background: $ql-soft; color: $ql-ink; width: auto; padding: 0 2; margin-top: 0; }
     #stats { height: 6; margin-bottom: 1; }
-    .stat { width: 1fr; height: 6; padding: 0 2; margin-right: 1; }
+    .stat { width: 1fr; height: 6; padding: 0 2; margin-right: 1; background: $ql-soft; color: $ql-ink; }
     .stat:last-child { margin-right: 0; }
     .stat .caption { text-style: bold; }
     .stat Digits { width: 1fr; }
-    .stat.done { background: $ql-blue-soft; color: $ql-navy; }
-    .stat.points { background: $ql-yellow; color: $ql-navy; }
-    .stat.streak { background: $ql-red; color: $ql-cream; }
-    .stat.todo { background: $ql-lavender; color: $ql-indigo; }
     #today-main { height: auto; }
     #today-left { width: 2fr; height: auto; min-height: 12; }
     #today-right { width: 1fr; min-width: 36; margin-left: 2; height: auto; }
     #today-list { background: transparent; height: auto; max-height: 20; }
     #today-list > ListItem { background: transparent; color: $foreground; height: 3; padding: 0 1; }
-    #today-list > ListItem.-highlight { background: $ql-lavender; color: $ql-navy; }
-    #today-list:focus > ListItem.-highlight { background: $ql-indigo; color: $ql-cream; }
-    #today-list:focus > ListItem.-highlight .t-pts { color: $ql-yellow; }
-    #today-list:focus > ListItem.-highlight .t-goal { background: $ql-cream; }
+    #today-list > ListItem.-highlight { background: $ql-soft; color: $ql-ink; }
+    #today-list:focus > ListItem.-highlight { background: $ql-accent; color: $ql-on-accent; }
+    #today-list:focus > ListItem.-highlight .t-pts { color: $ql-on-accent; }
+    #today-list:focus > ListItem.-highlight .t-goal { background: $ql-soft; color: $ql-ink; }
     .row { height: 3; align-vertical: middle; }
     .row Label { height: 1; }
     .mark { width: 3; }
     .t-title { width: 1fr; }
-    .t-goal { background: $ql-lavender; color: $ql-indigo; padding: 0 1; margin-right: 2; }
-    .t-pts { color: $ql-red; text-style: bold; width: 6; text-align: right; }
+    .t-goal { background: $ql-soft; color: $ql-ink; padding: 0 1; margin-right: 2; }
+    .t-pts { color: $ql-accent-text; text-style: bold; width: 6; text-align: right; }
     #week { height: 6; padding: 0; }
     .day { width: 1fr; height: 4; content-align: center middle; text-align: center; margin: 0 0; }
-    .day.-today { background: $ql-indigo; color: $ql-cream; text-style: bold; }
-    .day.-future { color: $ql-sage; }
+    .day.-today { background: $ql-accent; color: $ql-on-accent; text-style: bold; }
+    .day.-future { color: $ql-border; }
     #progress { height: 4; margin-top: 1; }
     #trend { margin-top: 1; height: 4; }
     Sparkline { height: 2; width: 1fr; }
-    Sparkline > .sparkline--max-color { color: $ql-red; }
-    Sparkline > .sparkline--min-color { color: $ql-yellow; }
+    Sparkline > .sparkline--max-color { color: $ql-accent; }
+    Sparkline > .sparkline--min-color { color: $ql-soft; }
 
     .heading { text-style: bold; color: $text-primary; padding: 1 2 0 2; }
     #history-title { margin-top: 1; }
@@ -98,6 +88,7 @@ class QuestLogApp(App):
         ("c", "complete", "Complete"),
         ("b", "buy", "Buy"),
         ("x", "delete_task", "Delete task"),
+        ("t", "cycle_theme", "Color"),
         Binding("1", "tab('today')", "Today", show=False),
         Binding("2", "tab('tasks')", "Tasks", show=False),
         Binding("3", "tab('goals')", "Goals", show=False),
@@ -112,8 +103,11 @@ class QuestLogApp(App):
     def __init__(self, store: Store) -> None:
         super().__init__()
         self.store = store
-        self.register_theme(QUESTLOG_THEME)
-        self.theme = QUESTLOG_THEME.name
+        for theme in THEMES.values():
+            self.register_theme(theme)
+        saved = self.store.get_setting("theme", DEFAULT)
+        self.color_key = saved if saved in THEMES else DEFAULT
+        self.theme = THEMES[self.color_key].name
 
     @property
     def today(self) -> date:
@@ -269,6 +263,14 @@ class QuestLogApp(App):
     def action_step(self, delta: int) -> None:
         pages = [p for p, _ in PAGES]
         self.action_tab(pages[(pages.index(self.page) + delta) % len(pages)])
+
+    def action_cycle_theme(self) -> None:
+        keys = list(THEMES)
+        self.color_key = keys[(keys.index(self.color_key) + 1) % len(keys)]
+        self.theme = THEMES[self.color_key].name
+        self.store.set_setting("theme", self.color_key)
+        self.refresh_all()
+        self.notify(LABELS[self.color_key], title="Color")
 
     def action_new(self) -> None:
         {

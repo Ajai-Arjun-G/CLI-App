@@ -9,7 +9,6 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.widgets import Digits, Label, ListItem, ListView, Sparkline, Static
 
 from questlog.store import Store
-from questlog.theme import GREEN, INDIGO, LAVENDER
 
 PAGES = [
     ("today", "Today"),
@@ -21,11 +20,11 @@ PAGES = [
 ]
 
 
-def bar(done: int, total: int, width: int = 24) -> Text:
+def bar(done: int, total: int, width: int = 24, fill: str = "", rest: str = "") -> Text:
     filled = round(width * done / total) if total else 0
     text = Text()
-    text.append("█" * filled, style=INDIGO)
-    text.append("█" * (width - filled), style=LAVENDER)
+    text.append("█" * filled, style=fill)
+    text.append("░" * (width - filled), style=rest)
     return text
 
 
@@ -100,6 +99,7 @@ class TodayPage(VerticalScroll):
         return self.task_ids[index]
 
     def update_from(self, store: Store, today: date) -> None:
+        colors = self.app.get_css_variables()
         tasks = store.todays_tasks(today)
         done = sum(t["done"] for t in tasks)
         left = len(tasks) - done
@@ -124,16 +124,16 @@ class TodayPage(VerticalScroll):
         self.query_one("#stat-streak", Digits).update(str(store.streak(today)))
         self.query_one("#stat-todo", Digits).update(str(left))
 
-        self._fill_list(tasks)
+        self._fill_list(tasks, colors["ql-accent-text"])
         self._fill_week(store, today)
         total = len(tasks)
         pct = round(100 * done / total) if total else 0
-        progress = Text.assemble((f"{pct}% complete\n", "bold"), bar(done, total, 30))
+        progress = Text.assemble((f"{pct}% complete\n", "bold"), bar(done, total, 30, colors["ql-accent"], colors["ql-soft"]))
         self.query_one("#progress", Static).update(progress)
         series = store.points_by_day(today - timedelta(days=13), today)
         self.query_one("#spark", Sparkline).data = [float(v) for _, v in series]
 
-    def _fill_list(self, tasks: list[dict]) -> None:
+    def _fill_list(self, tasks: list[dict], accent: str) -> None:
         listing = self.query_one("#today-list", ListView)
         index = listing.index or 0
         listing.clear()
@@ -144,7 +144,7 @@ class TodayPage(VerticalScroll):
         items = []
         for t in tasks:
             title = Text(t["title"], style="strike dim" if t["done"] else "")
-            row = [Label(Text("✔ ", style=GREEN) if t["done"] else Text("○ ", style=INDIGO), classes="mark"), Label(title, classes="t-title")]
+            row = [Label(Text("✔ " if t["done"] else "○ ", style=accent), classes="mark"), Label(title, classes="t-title")]
             if t["goal_title"]:
                 row.append(Label(Text(t["goal_title"]), classes="t-goal"))
             row.append(Label(f"+{t['points']}", classes="t-pts"))
