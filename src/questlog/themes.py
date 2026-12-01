@@ -4,69 +4,119 @@ from dataclasses import dataclass
 
 from textual.theme import Theme
 
+# The Halfsize palette: cream paper, ink, signal red, sunflower, navy, sky and khaki.
+CREAM = "#EDE8DC"
+INK = "#231F20"
+RED = "#EC2227"
+YELLOW = "#FDC25C"
+NAVY = "#213640"
+SKY = "#CFE1EF"
+KHAKI = "#B3AC94"
+
 
 @dataclass(frozen=True)
-class Palette:
+class Look:
     label: str
     bg: str
-    surface: str
-    t1: str
-    t2: str
-    t3: str
-    accent: str
-    on_accent: str
-    accent_text: str
     ink: str
+    line: str
     muted: str
-    border: str
-    rose: str
+    track: str
+    hatch: str
+    hero: str
+    hero_fg: str
+    eyebrow: str
+    panel: str
+    panel_fg: str
+    today: str
+    today_fg: str
+    streak: str
+    streak_fg: str
+    reward: str
+    reward_fg: str
+    chip1: str
+    chip1_fg: str
+    chip2: str
+    chip2_fg: str
+    chip3: str
+    chip3_fg: str
+    nav: str
+    nav_fg: str
+    nav_on: str
+    nav_on_fg: str
+    key: str
+    key_fg: str
+    col_todo: str
+    col_doing: str
+    col_done: str
+    card: str
+    detail: str
+    detail_fg: str
     dark: bool = False
 
 
-# One hue family per theme: three tonal tiles, a mid accent and a sharp dark ink.
-PALETTES = {
-    "periwinkle": Palette("Periwinkle", "#F3F4FB", "#FFFFFF", "#DDE1F8", "#ECEEFB", "#DDEFF0", "#4F5BD5", "#FFFFFF", "#4450C4", "#1F2547", "#6B7194", "#C5CBEA", "#C9566B"),
-    "aqua": Palette("Aqua", "#F0F8F7", "#FFFFFF", "#CDEBE7", "#E3F4F2", "#E2E9F8", "#1F8A86", "#FFFFFF", "#17716E", "#12302F", "#5B7F7C", "#B5D8D3", "#C9566B"),
-    "sky": Palette("Sky", "#F1F6FB", "#FFFFFF", "#CFE0F1", "#E5EEF8", "#E3F1F3", "#2F6DA8", "#FFFFFF", "#265B8F", "#172B40", "#60788F", "#BBD0E4", "#C9566B"),
-    "sunflower": Palette("Sunflower", "#FBF8EE", "#FFFFFF", "#F9E3AE", "#FCF0CF", "#F4EBC8", "#E9A91A", "#2B2208", "#8A5C00", "#2B2208", "#8A7B4A", "#E6D7A5", "#C9566B"),
-    "night": Palette("Night", "#1B2140", "#232A4F", "#2E3768", "#272F5A", "#1F3C4E", "#8E9BFF", "#12163A", "#A9B3FF", "#E8EAFB", "#99A0D0", "#3A4380", "#F08AA0", True),
+LOOKS = {
+    "halfsize": Look(
+        "Halfsize", CREAM, INK, INK, "#6B655C", "#C5C0B6", INK,
+        NAVY, CREAM, YELLOW, CREAM, INK, YELLOW, INK, SKY, INK, KHAKI, INK,
+        YELLOW, INK, INK, CREAM, NAVY, CREAM, INK, CREAM, CREAM, INK, INK, CREAM,
+        YELLOW, SKY, KHAKI, CREAM, NAVY, CREAM,
+    ),
+    "pure": Look(
+        "Pure", CREAM, INK, INK, "#6B655C", "#C5C0B6", INK,
+        INK, CREAM, CREAM, CREAM, INK, CREAM, INK, CREAM, INK, CREAM, INK,
+        RED, INK, "#DDD7C9", INK, "#DDD7C9", INK, CREAM, INK, RED, INK, INK, CREAM,
+        CREAM, CREAM, CREAM, "#F4F0E6", INK, CREAM,
+    ),
+    "night": Look(
+        "Night", INK, CREAM, CREAM, "#A39E93", "#4B4647", CREAM,
+        NAVY, CREAM, YELLOW, INK, CREAM, YELLOW, INK, SKY, INK, INK, CREAM,
+        RED, INK, "#2E2A2B", CREAM, "#2E2A2B", CREAM, "#2E2A2B", CREAM, RED, INK, CREAM, INK,
+        "#2E2A2B", "#2E2A2B", "#2E2A2B", INK, NAVY, CREAM, True,
+    ),
 }
 
 
-def _build(key: str, p: Palette) -> Theme:
+def _build(key: str, look: Look) -> Theme:
+    v = {
+        "bg": look.bg, "ink": look.ink, "line": look.line, "muted": look.muted, "track": look.track,
+        "hatch": look.hatch, "hero": look.hero, "hero-fg": look.hero_fg, "eyebrow": look.eyebrow,
+        "panel": look.panel, "panel-fg": look.panel_fg, "today": look.today, "today-fg": look.today_fg,
+        "streak": look.streak, "streak-fg": look.streak_fg, "reward": look.reward, "reward-fg": look.reward_fg,
+        "chip1": look.chip1, "chip1-fg": look.chip1_fg, "chip2": look.chip2, "chip2-fg": look.chip2_fg,
+        "chip3": look.chip3, "chip3-fg": look.chip3_fg, "nav": look.nav, "nav-fg": look.nav_fg,
+        "nav-on": look.nav_on, "nav-on-fg": look.nav_on_fg, "key": look.key, "key-fg": look.key_fg,
+        "col-todo": look.col_todo, "col-doing": look.col_doing, "col-done": look.col_done,
+        "card": look.card, "detail": look.detail, "detail-fg": look.detail_fg,
+        "red": RED, "yellow": YELLOW, "navy": NAVY, "sky": SKY, "khaki": KHAKI,
+    }
+    variables = {f"ql-{name}": value for name, value in v.items()}
+    variables.update(
+        {
+            "block-cursor-foreground": look.bg,
+            "block-cursor-background": look.ink,
+            "footer-background": look.bg,
+            "footer-key-foreground": look.key_fg,
+            "footer-description-foreground": look.ink,
+        }
+    )
     return Theme(
         name=f"ql-{key}",
-        primary=p.accent,
-        secondary=p.accent,
-        accent=p.accent,
-        warning="#E9A91A",
-        error=p.rose,
-        success="#2F7D5B",
-        foreground=p.ink,
-        background=p.bg,
-        surface=p.surface,
-        panel=p.t2,
-        dark=p.dark,
-        variables={
-            "ql-accent": p.accent,
-            "ql-on-accent": p.on_accent,
-            "ql-accent-text": p.accent_text,
-            "ql-ink": p.ink,
-            "ql-muted": p.muted,
-            "ql-border": p.border,
-            "ql-t1": p.t1,
-            "ql-t2": p.t2,
-            "ql-t3": p.t3,
-            "ql-rose": p.rose,
-            "block-cursor-foreground": p.on_accent,
-            "block-cursor-background": p.accent,
-            "footer-background": p.t2,
-            "footer-key-foreground": p.accent_text,
-            "footer-description-foreground": p.ink,
-        },
+        primary=look.ink,
+        secondary=NAVY,
+        accent=RED,
+        warning=YELLOW,
+        error=RED,
+        success=NAVY,
+        foreground=look.ink,
+        background=look.bg,
+        surface=look.card,
+        panel=look.bg,
+        dark=look.dark,
+        variables=variables,
     )
 
 
-THEMES = {key: _build(key, p) for key, p in PALETTES.items()}
-LABELS = {key: p.label for key, p in PALETTES.items()}
-DEFAULT = "periwinkle"
+THEMES = {key: _build(key, look) for key, look in LOOKS.items()}
+LABELS = {key: look.label for key, look in LOOKS.items()}
+DEFAULT = "halfsize"

@@ -35,38 +35,43 @@ def _rgb(hex_color: str) -> tuple[int, int, int]:
 class QuestLogApp(App):
     TITLE = "QuestLog"
     CSS = """
-    Screen { background: $background; color: $foreground; }
+    Screen { background: $ql-bg; color: $ql-ink; }
     #nav { margin-top: 1; }
     #pages { height: 1fr; padding: 1 2 0 2; }
     #pages > * { height: 1fr; }
-    DataTable { height: 1fr; background: $surface; }
+    DataTable { height: 1fr; background: $ql-card; color: $ql-ink; }
+    DataTable > .datatable--header { background: $ql-nav; color: $ql-nav-fg; text-style: bold; }
+    DataTable > .datatable--cursor { background: $ql-red; color: $ql-ink; }
 
-    .tile { padding: 0 1; border-title-color: $ql-accent-text; border-title-style: bold; height: 100%; }
-    .tile.t1 { background: $ql-t1; border: round $ql-t1; }
-    .tile.t2 { background: $ql-t2; border: round $ql-t2; }
-    .tile.t3 { background: $ql-t3; border: round $ql-t3; }
-    .tile.white { background: $surface; border: round $ql-border; }
-    #bento { grid-size: 4; grid-columns: 1fr; grid-rows: 7 7 9; grid-gutter: 1 2; height: auto; }
-    #hero { column-span: 2; row-span: 2; padding: 1 3; }
-    #hero-text { width: 1fr; }
-    #hero-title { text-style: bold; color: $ql-ink; }
-    #hero-sub { color: $ql-muted; }
-    #hero-next { margin-top: 1; background: $surface; color: $ql-ink; padding: 1 2; width: auto; height: auto; }
-    #hero-art { width: auto; content-align: right bottom; }
-    #tile-week, #tile-reward { column-span: 2; }
-    #reward-art { width: auto; margin-right: 3; content-align: center middle; }
-    #reward-info { width: 1fr; }
-    Digits { color: $ql-ink; width: 1fr; }
-    #bento Label { color: $ql-muted; }
+    Footer { background: $ql-bg; border-top: solid $ql-line; height: 2; }
+    Footer FooterKey { background: $ql-bg; }
+    Footer FooterKey .footer-key--key { background: $ql-key; color: $ql-key-fg; text-style: bold; }
+    Footer FooterKey .footer-key--description { color: $ql-ink; background: $ql-bg; }
 
-    #today-head { height: 1; margin-bottom: 1; color: $ql-ink; }
+    .tile { border: solid $ql-line; padding: 0 1; height: 100%; }
+    .eb { height: 1; }
+    #bento { grid-size: 4; grid-columns: 1fr; grid-rows: 9 10; grid-gutter: 1 2; height: auto; }
+    #hero { column-span: 2; background: $ql-hero; color: $ql-hero-fg; border: solid $ql-hero; padding: 0 2; }
+    #hero-left { width: 1fr; height: 100%; }
+    #hero-head { margin-top: 1; }
+    #hero-panel { width: 1fr; margin-left: 2; background: $ql-panel; color: $ql-panel-fg; padding: 1 2; height: 100%; }
+    #tile-today { background: $ql-today; color: $ql-today-fg; border: solid $ql-today; }
+    #tile-streak { background: $ql-streak; color: $ql-streak-fg; border: solid $ql-streak; }
+    #tile-today Digits { color: $ql-today-fg; }
+    #tile-streak Digits { color: $ql-streak-fg; }
+    Digits { width: auto; }
+    .figure { height: 3; margin: 1 0 0 0; }
+    .unit { width: auto; height: 3; content-align: left bottom; }
+    #tile-week { column-span: 2; }
+    #tile-reward { column-span: 2; background: $ql-reward; color: $ql-reward-fg; hatch: right $ql-hatch 20%; }
+
+    #today-head { height: 1; margin-bottom: 1; }
     GoalsPage > Segmented { margin-bottom: 1; }
     #horizon-boards { height: 1fr; }
 
     #shop-scroll { width: 1fr; }
     #shop-grid { height: auto; grid-gutter: 0 1; }
-    #shop-detail { width: 42; margin-left: 2; height: 1fr; }
-    #detail-art { height: auto; margin: 1 0; content-align: center middle; color: $ql-accent; }
+    #shop-detail { width: 42; margin-left: 2; height: 1fr; background: $ql-detail; color: $ql-detail-fg; border: solid $ql-detail; padding: 1 2; }
     #detail-info { height: auto; }
     #detail-comments { height: auto; margin-top: 1; }
 
@@ -85,10 +90,10 @@ class QuestLogApp(App):
         Binding("b", "card('buy')", "Buy", show=False),
         Binding("comma", "card('left')", "Back", show=False),
         Binding("full_stop", "card('right')", "Forward", show=False),
-        Binding("t", "cycle_theme", "Color"),
+        Binding("t", "cycle_theme", "Theme"),
         Binding("left_square_bracket", "step(-1)", "Prev", show=False),
         Binding("right_square_bracket", "step(1)", "Next", show=False),
-        Binding("1", "tab('home')", show=False),
+        Binding("1", "tab('home')", "Pages", key_display="1-6"),
         Binding("2", "tab('today')", show=False),
         Binding("3", "tab('goals')", show=False),
         Binding("4", "tab('shop')", show=False),
@@ -188,9 +193,9 @@ class QuestLogApp(App):
         plt.clear_figure()
         xs = list(range(len(series)))
         if bars:
-            plt.bar(xs, [v for _, v in series], color=_rgb(c["ql-accent"]))
+            plt.bar(xs, [v for _, v in series], color=_rgb(c["ql-red"]))
         else:
-            plt.plot(xs, [v for _, v in series], marker="braille", color=_rgb(c["ql-accent"]))
+            plt.plot(xs, [v for _, v in series], marker="braille", color=_rgb(c["ql-red"]))
         plt.xticks(xs, [d[5:] for d, _ in series])
         plt.title(title)
         plt.canvas_color(_rgb(c["surface"]))
@@ -229,7 +234,7 @@ class QuestLogApp(App):
         self.theme = THEMES[self.color_key].name
         self.store.set_setting("theme", self.color_key)
         self.refresh_all()
-        self.notify(LABELS[self.color_key], title="Color")
+        self.notify(LABELS[self.color_key], title="Theme")
 
     # Card actions
     def action_card(self, name: str) -> None:

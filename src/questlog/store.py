@@ -271,6 +271,12 @@ class Store:
         return prize["name"]
 
     # Stats and reports
+    def daily_goal(self) -> int:
+        """Points available per day from active daily tasks."""
+        return self.conn.execute(
+            "SELECT COALESCE(SUM(points), 0) FROM tasks WHERE active = 1 AND recurrence = 'daily'"
+        ).fetchone()[0]
+
     def streak(self, today: date) -> int:
         days = {
             r[0] for r in self.conn.execute("SELECT DISTINCT completed_on FROM completions")

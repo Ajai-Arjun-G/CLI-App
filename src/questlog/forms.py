@@ -22,10 +22,10 @@ class FormScreen(ModalScreen["dict | None"]):
     FormScreen { align: center middle; }
     FormScreen > Vertical {
         width: 60; height: auto; padding: 1 2;
-        border: thick $primary; background: $surface;
+        border: heavy $ql-line; background: $ql-bg; color: $ql-ink;
     }
-    FormScreen .title { text-style: bold; color: $text-primary; margin-bottom: 1; }
-    FormScreen Label.field { margin-top: 1; color: $text-muted; }
+    FormScreen .title { text-style: bold; margin-bottom: 1; }
+    FormScreen Label.field { margin-top: 1; color: $ql-muted; }
     FormScreen Horizontal { height: auto; margin-top: 1; align-horizontal: right; }
     FormScreen Button { margin-left: 1; }
     """
@@ -82,7 +82,7 @@ class ConfirmScreen(ModalScreen[bool]):
     ConfirmScreen { align: center middle; }
     ConfirmScreen > Vertical {
         width: 50; height: auto; padding: 1 2;
-        border: thick $warning; background: $surface;
+        border: heavy $ql-red; background: $ql-bg; color: $ql-ink;
     }
     ConfirmScreen Horizontal { height: auto; margin-top: 1; align-horizontal: right; }
     ConfirmScreen Button { margin-left: 1; }
