@@ -6,7 +6,7 @@ from rich.text import Text
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
-from textual.widgets import ContentSwitcher, DataTable, Footer, Label, Select, Static
+from textual.widgets import ContentSwitcher, DataTable, Label, Select, Static
 from textual_plotext import PlotextPlot
 
 from questlog.art import ICON_CHOICES
@@ -14,7 +14,7 @@ from questlog.forms import ConfirmScreen, Field, FormScreen
 from questlog.pages import GOAL_HORIZONS, GoalsPage, HomePage, ShopPage, TodayPage
 from questlog.store import QuestError, Store
 from questlog.themes import DEFAULT, LABELS, THEMES
-from questlog.widgets import Card, CardAction, Hud, Segmented
+from questlog.widgets import Card, CardAction, Hud, KeyBar, Segmented
 
 PAGES = [
     ("home", "Home"),
@@ -25,6 +25,14 @@ PAGES = [
     ("reports", "Reports"),
 ]
 PERIODS = {"week": 7, "month": 30}
+FOOTER_KEYS = {
+    "home": [("1-6", "Pages"), ("t", "Theme"), ("q", "Quit")],
+    "today": [("n", "New"), ("s", "Start"), ("c", "Complete"), ("a", "Note"), ("x", "Delete")],
+    "goals": [("n", "New"), ("←↑↓→", "Move")],
+    "shop": [("←↑↓→", "Browse"), ("b", "Buy"), ("a", "Comment"), ("n", "New prize")],
+    "notes": [("n", "New")],
+    "reports": [("1-6", "Pages")],
+}
 STAGES = ["todo", "doing", "done"]
 
 
@@ -43,27 +51,20 @@ class QuestLogApp(App):
     DataTable > .datatable--header { background: $ql-nav; color: $ql-nav-fg; text-style: bold; }
     DataTable > .datatable--cursor { background: $ql-red; color: $ql-ink; }
 
-    Footer { background: $ql-bg; border-top: solid $ql-line; height: 2; }
-    Footer FooterKey { background: $ql-bg; }
-    Footer FooterKey .footer-key--key { background: $ql-key; color: $ql-key-fg; text-style: bold; }
-    Footer FooterKey .footer-key--description { color: $ql-ink; background: $ql-bg; }
-
-    .tile { border: solid $ql-line; padding: 0 1; height: 100%; }
+    .tile { border: solid $ql-line; padding: 0 1; height: 1fr; }
     .eb { height: 1; }
-    #bento { grid-size: 4; grid-columns: 1fr; grid-rows: 9 10; grid-gutter: 1 2; height: auto; }
-    #hero { column-span: 2; background: $ql-hero; color: $ql-hero-fg; border: solid $ql-hero; padding: 0 2; }
+    #bento { grid-size: 4; grid-columns: 1fr; grid-rows: 1fr 1fr; grid-gutter: 1 2; height: 1fr; }
+    #hero { column-span: 2; background: $ql-hero; color: $ql-hero-fg; padding: 0 2; }
     #hero-left { width: 1fr; height: 100%; }
     #hero-head { margin-top: 1; }
     #hero-panel { width: 1fr; margin-left: 2; background: $ql-panel; color: $ql-panel-fg; padding: 1 2; height: 100%; }
-    #tile-today { background: $ql-today; color: $ql-today-fg; border: solid $ql-today; }
-    #tile-streak { background: $ql-streak; color: $ql-streak-fg; border: solid $ql-streak; }
-    #tile-today Digits { color: $ql-today-fg; }
-    #tile-streak Digits { color: $ql-streak-fg; }
-    Digits { width: auto; }
-    .figure { height: 3; margin: 1 0 0 0; }
-    .unit { width: auto; height: 3; content-align: left bottom; }
+    #tile-today { background: $ql-today; color: $ql-today-fg; }
+    #tile-streak { background: $ql-streak; color: $ql-streak-fg; }
     #tile-week { column-span: 2; }
-    #tile-reward { column-span: 2; background: $ql-reward; color: $ql-reward-fg; hatch: right $ql-hatch 20%; }
+    #tile-reward { column-span: 2; background: $ql-reward; color: $ql-reward-fg; }
+    #reward-info { height: auto; }
+    #reward-strip { height: 1fr; margin-top: 1; background: $ql-reward; hatch: right $ql-hatch 45%; }
+    #week-chart { height: 1fr; }
 
     #today-head { height: 1; margin-bottom: 1; }
     GoalsPage > Segmented { margin-bottom: 1; }
@@ -142,11 +143,15 @@ class QuestLogApp(App):
                     yield Static(id="report-summary")
                     yield PlotextPlot(id="points-plot")
                     yield PlotextPlot(id="balance-plot")
-        yield Footer()
+        yield KeyBar()
 
     def on_mount(self) -> None:
         self.query_one("#notes-table", DataTable).add_columns("When", "About", "Note")
         self.refresh_all()
+        self._show_keys("home")
+
+    def _show_keys(self, page: str) -> None:
+        self.query_one(KeyBar).show(FOOTER_KEYS[page])
 
     # Refresh
     def refresh_all(self) -> None:
@@ -207,6 +212,7 @@ class QuestLogApp(App):
     def action_tab(self, page: str) -> None:
         self.query_one("#nav", Segmented).select(page, notify=False)
         self.query_one("#pages", ContentSwitcher).current = page
+        self._show_keys(page)
         self.call_after_refresh(self._focus_first, page)
 
     def action_step(self, delta: int) -> None:
@@ -222,6 +228,7 @@ class QuestLogApp(App):
     def on_segmented_changed(self, event: Segmented.Changed) -> None:
         if event.segmented.id == "nav":
             self.query_one("#pages", ContentSwitcher).current = event.value
+            self._show_keys(event.value)
             self.call_after_refresh(self._focus_first, event.value)
 
     def on_select_changed(self, event: Select.Changed) -> None:
@@ -234,6 +241,7 @@ class QuestLogApp(App):
         self.theme = THEMES[self.color_key].name
         self.store.set_setting("theme", self.color_key)
         self.refresh_all()
+        self._show_keys(self.page)
         self.notify(LABELS[self.color_key], title="Theme")
 
     # Card actions

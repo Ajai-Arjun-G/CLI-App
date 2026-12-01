@@ -7,7 +7,7 @@ from rich.table import Table
 from rich.text import Text
 from textual.app import ComposeResult
 from textual.containers import Grid, Horizontal, ItemGrid, Vertical, VerticalScroll
-from textual.widgets import ContentSwitcher, Digits, Static
+from textual.widgets import ContentSwitcher, Static
 
 from questlog.store import Store
 from questlog.widgets import Card, CardData, CardHighlighted, KanbanBoard, Segmented, bar, palette
@@ -19,6 +19,29 @@ SHOP_TONES = ["yellow", "sky", "khaki"]
 
 def _plural(n: int, word: str) -> str:
     return f"{n} {word}{'' if n == 1 else 's'}"
+
+
+GLYPHS = {
+    "0": ["███", "█ █", "█ █", "█ █", "███"],
+    "1": [" █ ", "██ ", " █ ", " █ ", "███"],
+    "2": ["███", "  █", "███", "█  ", "███"],
+    "3": ["███", "  █", "███", "  █", "███"],
+    "4": ["█ █", "█ █", "███", "  █", "  █"],
+    "5": ["███", "█  ", "███", "  █", "███"],
+    "6": ["███", "█  ", "███", "█ █", "███"],
+    "7": ["███", "  █", "  █", "  █", "  █"],
+    "8": ["███", "█ █", "███", "█ █", "███"],
+    "9": ["███", "█ █", "███", "  █", "███"],
+    "/": ["  █", "  █", " █ ", "█  ", "█  "],
+    " ": ["  ", "  ", "  ", "  ", "  "],
+}
+
+
+def big(text: str, unit: str = "") -> Text:
+    """Five-row block lettering; an optional unit sits on the bottom row."""
+    rows = [" ".join(GLYPHS.get(ch, GLYPHS[" "])[r] for ch in text) for r in range(5)]
+    rows[4] += unit
+    return Text("\n".join(rows), style="bold")
 
 
 def _eyebrow(text: str, style: str = "") -> Text:
@@ -35,15 +58,11 @@ class HomePage(VerticalScroll):
                 yield Static(id="hero-panel")
             with Vertical(id="tile-today", classes="tile"):
                 yield Static(_eyebrow("Today"), classes="eb")
-                with Horizontal(classes="figure"):
-                    yield Digits("0", id="digits-today")
-                    yield Static(id="today-total", classes="unit")
+                yield Static(id="today-figure")
                 yield Static("tasks done")
             with Vertical(id="tile-streak", classes="tile"):
                 yield Static(_eyebrow("Streak"), classes="eb")
-                with Horizontal(classes="figure"):
-                    yield Digits("0", id="digits-streak")
-                    yield Static(id="streak-unit", classes="unit")
+                yield Static(id="streak-figure")
                 yield Static("keep it going")
             with Vertical(id="tile-week", classes="tile"):
                 yield Static(id="week-eyebrow", classes="eb")
@@ -54,10 +73,11 @@ class HomePage(VerticalScroll):
             with Vertical(id="tile-reward", classes="tile"):
                 yield Static(_eyebrow("Next reward"), classes="eb")
                 yield Static(id="reward-info")
+                yield Static(id="reward-strip")
 
     def on_resize(self) -> None:
         if getattr(self, "_last", None):
-            self.update_from(*self._last)
+            self.call_after_refresh(self.update_from, *self._last)
 
     def update_from(self, store: Store, today: date) -> None:
         self._last = (store, today)
@@ -82,22 +102,22 @@ class HomePage(VerticalScroll):
             table.add_row("Nothing pending.", "")
         self.query_one("#hero-panel", Static).update(Group(_eyebrow("Next up"), table))
 
-        self.query_one("#digits-today", Digits).update(str(done))
-        self.query_one("#today-total", Static).update(Text(f"/{len(tasks)}", style="bold"))
+        self.query_one("#today-figure", Static).update(big(f"{done} / {len(tasks)}"))
         streak = store.streak(today)
-        self.query_one("#digits-streak", Digits).update(str(streak))
-        self.query_one("#streak-unit", Static).update(Text(" day" if streak == 1 else " days", style="bold"))
+        self.query_one("#streak-figure", Static).update(big(str(streak), "  day" if streak == 1 else "  days"))
 
         self._week(store, today, c)
         self._goals(store, c)
         self._reward(store, c)
 
     def _week(self, store: Store, today: date, c: dict) -> None:
+        chart = self.query_one("#week-chart", Static)
         monday = today - timedelta(days=today.weekday())
         series = store.points_by_day(monday, monday + timedelta(days=6))
         goal = store.daily_goal()
         scale = max(goal, max((v for _, v in series), default=0), 1)
-        levels = 5
+        cell = max(7, (chart.size.width or 49) // 7)
+        levels = max(3, (chart.size.height or 6) - 1)
         goal_row = max(1, min(levels, round(levels * goal / scale))) if goal else 0
         heights = [max(1, round(levels * v / scale)) if v else 0 for _, v in series]
         lines = []
@@ -106,20 +126,19 @@ class HomePage(VerticalScroll):
             for (_, v), h in zip(series, heights):
                 if h >= level:
                     style = c["ql-red"] if not goal or v >= goal else c["ql-ink"]
-                    line.append("█████".center(7), style=style)
+                    line.append(("█" * (cell - 2)).center(cell), style=style)
                 elif level == 1 and not v:
-                    line.append("▄▄▄▄▄".center(7), style=c["ql-ink"])
+                    line.append(("▄" * (cell - 2)).center(cell), style=c["ql-ink"])
                 elif level == goal_row:
-                    line.append("┄" * 7, style=c["ql-muted"])
+                    line.append("╌" * cell, style=c["ql-ink"])
                 else:
-                    line.append(" " * 7)
+                    line.append(" " * cell)
             lines.append(line)
         labels = Text()
         for i in range(7):
-            day = monday + timedelta(days=i)
-            labels.append(f"{day:%a}".upper().center(7), style="bold" if day == today else c["ql-muted"])
-        self.query_one("#week-eyebrow", Static).update(_eyebrow("This week" + ("  ·  goal line ┄┄┄" if goal else "")))
-        self.query_one("#week-chart", Static).update(Text("\n").join([*lines, labels]))
+            labels.append(f"{monday + timedelta(days=i):%a}".upper().center(cell))
+        self.query_one("#week-eyebrow", Static).update(_eyebrow("This week" + ("  ·  goal line ╌╌╌" if goal else "")))
+        chart.update(Text("\n").join([*lines, labels]))
 
     def _goals(self, store: Store, c: dict) -> None:
         widget = self.query_one("#goals-summary", Static)

@@ -77,6 +77,11 @@ LOOKS = {
 }
 
 
+def _mix(front: str, back: str, amount: float) -> str:
+    a, b = (tuple(int(c[i : i + 2], 16) for i in (1, 3, 5)) for c in (front, back))
+    return "#" + "".join(f"{round(x * amount + y * (1 - amount)):02X}" for x, y in zip(a, b))
+
+
 def _build(key: str, look: Look) -> Theme:
     v = {
         "bg": look.bg, "ink": look.ink, "line": look.line, "muted": look.muted, "track": look.track,
@@ -93,6 +98,10 @@ def _build(key: str, look: Look) -> Theme:
     variables = {f"ql-{name}": value for name, value in v.items()}
     variables.update(
         {
+            "ql-tint-todo": _mix(look.col_todo, look.bg, 0.22),
+            "ql-tint-doing": _mix(look.col_doing, look.bg, 0.22),
+            "ql-tint-done": _mix(look.col_done, look.bg, 0.22),
+            "ql-chip-track": _mix(look.chip3_fg, look.chip3, 0.3),
             "block-cursor-foreground": look.bg,
             "block-cursor-background": look.ink,
             "footer-background": look.bg,

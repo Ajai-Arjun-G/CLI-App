@@ -8,6 +8,7 @@ from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.message import Message
 from textual.reactive import reactive
+from textual.widget import Widget
 from textual.widgets import Static
 
 from questlog.art import art
@@ -26,26 +27,12 @@ def bar(done: int, total: int, width: int = 20, fill: str = "", rest: str = "") 
     return text
 
 
-# Segmented switcher: ink bar, cream thumb with a red underline that slides to the active item
-class SegItem(Static):
-    def __init__(self, value: str, label: str) -> None:
-        super().__init__(label, classes="seg-item")
-        self.value = value
-
-    def on_click(self) -> None:
-        next(a for a in self.ancestors if isinstance(a, Segmented)).select(self.value)
-
-
-class Segmented(Horizontal):
+# Segmented switcher: one rendered bar; a cream thumb with a red underline slides to the active item
+class Segmented(Widget):
     DEFAULT_CSS = """
-    Segmented { height: 2; width: 100%; align-horizontal: center; }
-    Segmented .seg-track { width: auto; height: 2; background: $ql-nav; layers: thumb items; }
-    Segmented .seg-thumb { layer: thumb; width: 8; height: 2; background: $ql-nav-on; border-bottom: heavy $ql-red; }
-    Segmented .seg-item { layer: items; width: auto; height: 1; padding: 0 3; content-align: center middle; color: $ql-nav-fg; }
-    Segmented .seg-item:hover { text-style: underline; }
-    Segmented .seg-item.-moving { color: $ql-khaki; }
-    Segmented .seg-item.-active { color: $ql-nav-on-fg; text-style: bold; }
+    Segmented { height: 2; width: 100%; }
     """
+    PAD = 3
 
     class Changed(Message):
         def __init__(self, segmented: Segmented, value: str) -> None:
@@ -54,60 +41,63 @@ class Segmented(Horizontal):
             self.value = value
 
     thumb_x = reactive(0.0, init=False)
-    thumb_w = reactive(8.0, init=False)
+    thumb_w = reactive(0.0, init=False)
 
     def __init__(self, items: list[tuple[str, str]], value: str | None = None, **kwargs) -> None:
         super().__init__(**kwargs)
         self.items = items
         self.value = value or items[0][0]
 
-    def compose(self) -> ComposeResult:
-        with Horizontal(classes="seg-track"):
-            yield Static("", classes="seg-thumb")
-            for value, label in self.items:
-                yield SegItem(value, label)
+    def _spans(self) -> list[tuple[str, int, int]]:
+        spans, start = [], 0
+        for value, label in self.items:
+            width = len(label) + 2 * self.PAD
+            spans.append((value, start, width))
+            start += width
+        return spans
+
+    def _target(self, value: str) -> tuple[int, int]:
+        _, start, width = next(s for s in self._spans() if s[0] == value)
+        return start, width
+
+    def _offset(self) -> int:
+        total = sum(w for _, _, w in self._spans())
+        return max(0, (self.size.width - total) // 2)
 
     def on_mount(self) -> None:
-        self.call_after_refresh(self._place, False)
-
-    def on_resize(self) -> None:
-        self.call_after_refresh(self._place, False)
+        start, width = self._target(self.value)
+        self.thumb_x, self.thumb_w = float(start), float(width)
 
     def select(self, value: str, notify: bool = True) -> None:
         if value == self.value:
             return
         self.value = value
-        self._place(animate=True)
+        start, width = self._target(value)
+        self.animate("thumb_x", float(start), duration=0.25, easing="out_cubic")
+        self.animate("thumb_w", float(width), duration=0.25, easing="out_cubic")
         if notify:
             self.post_message(self.Changed(self, value))
 
-    def _settle(self) -> None:
-        for item in self.query(SegItem):
-            item.remove_class("-moving")
-            item.set_class(item.value == self.value, "-active")
+    def on_click(self, event) -> None:
+        x = event.x - self._offset()
+        for value, start, width in self._spans():
+            if start <= x < start + width:
+                self.select(value)
+                return
 
-    def _place(self, animate: bool = True) -> None:
-        item = next((i for i in self.query(SegItem) if i.value == self.value), None)
-        if item is None or not item.region.width:
-            self._settle()
-            return
-        x = float(item.region.x - self.query_one(".seg-track").region.x)
-        width = float(item.region.width)
-        if animate and (x != self.thumb_x or width != self.thumb_w):
-            for other in self.query(SegItem):
-                other.set_class(True, "-moving")
-                other.remove_class("-active")
-            self.animate("thumb_w", width, duration=0.25, easing="out_cubic")
-            self.animate("thumb_x", x, duration=0.25, easing="out_cubic", on_complete=self._settle)
-        else:
-            self.thumb_x, self.thumb_w = x, width
-            self._settle()
-
-    def watch_thumb_x(self, value: float) -> None:
-        self.query_one(".seg-thumb").styles.offset = (round(value), 0)
-
-    def watch_thumb_w(self, value: float) -> None:
-        self.query_one(".seg-thumb").styles.width = max(1, round(value))
+    def render(self) -> Text:
+        c = palette(self)
+        bar_text = "".join(" " * self.PAD + label + " " * self.PAD for _, label in self.items)
+        lo, hi = round(self.thumb_x), round(self.thumb_x + self.thumb_w)
+        base = f"{c['ql-nav-fg']} on {c['ql-nav']}"
+        thumb = f"bold {c['ql-nav-on-fg']} on {c['ql-nav-on']}"
+        underline = f"{c['ql-red']} on {c['ql-nav']}"
+        label_row, rule_row = Text(" " * self._offset()), Text(" " * self._offset())
+        for i, char in enumerate(bar_text):
+            inside = lo <= i < hi
+            label_row.append(char, style=thumb if inside else base)
+            rule_row.append("━" if inside else " ", style=underline if inside else base)
+        return Text("\n").join([label_row, rule_row])
 
 
 # Points HUD: three solid chips
@@ -136,9 +126,13 @@ class Hud(Horizontal):
             chip.update("★ EVERY PRIZE UNLOCKED")
             return
         gap = nxt["cost"] - balance
-        filled = round(7 * min(balance, nxt["cost"]) / nxt["cost"])
-        meter = Text.assemble(("█" * filled, c["ql-yellow"]), "░" * (7 - filled))
-        chip.update(Text.assemble(f"NEXT: {nxt['name'].upper()}  ", meter, f"  {gap} TO GO"))
+        chip.update(
+            Text.assemble(
+                f"NEXT: {nxt['name'].upper()}  ",
+                bar(balance, nxt["cost"], 7, c["ql-yellow"], c["ql-chip-track"]),
+                f"  {gap} TO GO",
+            )
+        )
 
 
 # Cards and boards
@@ -192,7 +186,7 @@ class Card(Vertical, can_focus=True):
     Card.-boxed:focus { border: heavy $ql-red; }
     Card.-yellow { background: $ql-yellow; }
     Card.-sky { background: $ql-sky; }
-    Card.-khaki { background: $ql-khaki; hatch: right $ql-ink 20%; }
+    Card.-khaki { background: $ql-khaki; }
     Card .art { color: $ql-ink; margin-bottom: 1; width: 1fr; content-align: center middle; }
     Card .title { text-style: bold; }
     Card .meta, Card .footer { color: $ql-muted; }
@@ -287,18 +281,31 @@ class KanbanColumn(Vertical):
         self.label = label
 
     def compose(self) -> ComposeResult:
+        with Horizontal(classes="khead"):
+            yield Static(classes="khead-label")
+            yield Static(classes="khead-fill")
         yield VerticalScroll(classes="kbody")
 
 
 class KanbanBoard(Horizontal):
     DEFAULT_CSS = """
     KanbanBoard { height: 1fr; }
-    KanbanBoard .kcol { width: 1fr; height: 1fr; margin-right: 1; border: solid $ql-line; border-title-color: $ql-ink; border-title-style: bold; }
+    KanbanBoard .kcol { width: 1fr; height: 1fr; margin-right: 1; }
     KanbanBoard .kcol:last-of-type { margin-right: 0; }
-    KanbanBoard .stage-todo { background: $ql-col-todo; }
-    KanbanBoard .stage-doing { background: $ql-col-doing; }
-    KanbanBoard .stage-done { background: $ql-col-done; hatch: right $ql-hatch 18%; }
-    KanbanBoard .kbody { padding: 1 1 0 1; }
+    KanbanBoard .khead { height: 1; }
+    KanbanBoard .khead-label { width: auto; padding: 0 1; text-style: bold; color: $ql-ink; }
+    KanbanBoard .khead-fill { width: 1fr; }
+    KanbanBoard .stage-todo { border-left: thick $ql-col-todo; }
+    KanbanBoard .stage-todo .khead-label, KanbanBoard .stage-todo .khead-fill { background: $ql-col-todo; }
+    KanbanBoard .stage-todo .kbody { background: $ql-tint-todo; }
+    KanbanBoard .stage-doing { border-left: thick $ql-col-doing; }
+    KanbanBoard .stage-doing .khead-label, KanbanBoard .stage-doing .khead-fill { background: $ql-col-doing; }
+    KanbanBoard .stage-doing .kbody { background: $ql-tint-doing; }
+    KanbanBoard .stage-done { border-left: thick $ql-col-done; }
+    KanbanBoard .stage-done .khead-label { background: $ql-col-done; }
+    KanbanBoard .stage-done .khead-fill { background: $ql-col-done; hatch: right $ql-hatch 45%; }
+    KanbanBoard .stage-done .kbody { background: $ql-tint-done; }
+    KanbanBoard .kbody { height: 1fr; padding: 1 1 0 1; }
     KanbanBoard .empty { color: $ql-ink; }
     """
 
@@ -316,7 +323,7 @@ class KanbanBoard(Horizontal):
         keep = focused.data.id if isinstance(focused, Card) and focused.board == self.key else None
         for column in self.query(KanbanColumn):
             mine = [c for c in cards if c.stage == column.stage]
-            column.border_title = f"{column.label.upper()} · {len(mine)}"
+            column.query_one(".khead-label", Static).update(Text(f"{column.label.upper()} · {len(mine)}"))
             body = column.query_one(".kbody")
             body.remove_children()
             body.mount(*([Card(c, self.key) for c in mine] or [Static("Nothing here yet.", classes="empty")]))
@@ -328,3 +335,19 @@ class KanbanBoard(Horizontal):
             if card.data.id == card_id:
                 card.focus()
                 return
+
+
+class KeyBar(Static):
+    """Footer that lists only the keys that work on the current page."""
+
+    DEFAULT_CSS = """
+    KeyBar { dock: bottom; height: 2; padding: 0 1; border-top: solid $ql-line; }
+    """
+
+    def show(self, keys: list[tuple[str, str]]) -> None:
+        c = palette(self)
+        text = Text()
+        for key, label in keys:
+            text.append(f" {key} ", style=f"bold {c['ql-key-fg']} on {c['ql-key']}")
+            text.append(f" {label}   ")
+        self.update(text)
