@@ -63,6 +63,27 @@ MIGRATIONS = [
     """
     CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     """,
+    """
+    ALTER TABLE goals ADD COLUMN horizon TEXT NOT NULL DEFAULT 'long' CHECK (horizon IN ('long', 'month', 'week'));
+    ALTER TABLE goals ADD COLUMN stage TEXT NOT NULL DEFAULT 'todo' CHECK (stage IN ('todo', 'doing', 'done'));
+    ALTER TABLE goals ADD COLUMN reward INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE goals ADD COLUMN rewarded INTEGER NOT NULL DEFAULT 0;
+    UPDATE goals SET stage = 'done' WHERE status = 'done';
+    UPDATE goals SET horizon = 'month', stage = 'doing', reward = 120 WHERE title = 'Get fit';
+    UPDATE goals SET reward = 300 WHERE title = 'Learn Python';
+    ALTER TABLE tasks ADD COLUMN doing_on TEXT;
+    ALTER TABLE prizes ADD COLUMN icon TEXT NOT NULL DEFAULT 'gift';
+    ALTER TABLE prizes ADD COLUMN description TEXT NOT NULL DEFAULT '';
+    UPDATE prizes SET icon = 'coffee', description = 'A proper cafe coffee. Sit down, no laptop.' WHERE name = 'Coffee break';
+    UPDATE prizes SET icon = 'movie', description = 'Pick any film, make snacks, phone on silent.' WHERE name = 'Movie night';
+    UPDATE prizes SET icon = 'book', description = 'One new book from the shelf you keep eyeing.' WHERE name = 'New book';
+    CREATE TABLE prize_comments (
+        id INTEGER PRIMARY KEY,
+        prize_id INTEGER NOT NULL REFERENCES prizes(id) ON DELETE CASCADE,
+        body TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    """,
 ]
 
 

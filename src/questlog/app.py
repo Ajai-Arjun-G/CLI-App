@@ -6,98 +6,95 @@ from rich.text import Text
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
-from textual.widgets import (
-    ContentSwitcher,
-    DataTable,
-    Footer,
-    Label,
-    ListView,
-    Select,
-    Static,
-)
+from textual.widgets import ContentSwitcher, DataTable, Footer, Label, Select, Static
 from textual_plotext import PlotextPlot
 
+from questlog.art import ICON_CHOICES
 from questlog.forms import ConfirmScreen, Field, FormScreen
+from questlog.pages import GOAL_HORIZONS, GoalsPage, HomePage, ShopPage, TodayPage
 from questlog.store import QuestError, Store
 from questlog.themes import DEFAULT, LABELS, THEMES
-from questlog.today import PAGES, NavBar, TodayPage, bar
+from questlog.widgets import Card, CardAction, Hud, Segmented
 
+PAGES = [
+    ("home", "Home"),
+    ("today", "Today"),
+    ("goals", "Goals"),
+    ("shop", "Shop"),
+    ("notes", "Notes"),
+    ("reports", "Reports"),
+]
 PERIODS = {"week": 7, "month": 30}
+STAGES = ["todo", "doing", "done"]
+
+
+def _rgb(hex_color: str) -> tuple[int, int, int]:
+    return tuple(int(hex_color[i : i + 2], 16) for i in (1, 3, 5))
 
 
 class QuestLogApp(App):
     TITLE = "QuestLog"
     CSS = """
-    Screen { background: $background; }
-    ContentSwitcher { height: 1fr; padding: 0 2; }
-    DataTable { height: 1fr; }
+    Screen { background: $background; color: $foreground; }
+    #nav { margin-top: 1; }
+    #pages { height: 1fr; padding: 1 2 0 2; }
+    #pages > * { height: 1fr; }
+    DataTable { height: 1fr; background: $surface; }
 
-    NavBar { dock: top; height: 3; margin: 1 0 0 0; align: center middle; }
-    #nav-pill { width: auto; height: 3; background: $ql-soft; padding: 0 1; }
-    NavItem { width: auto; height: 3; padding: 0 3; content-align: center middle; color: $ql-ink; }
-    NavItem:hover { text-style: underline; }
-    NavItem.-active { background: $ql-accent; color: $ql-on-accent; text-style: bold; }
+    .tile { padding: 0 1; border-title-color: $ql-accent-text; border-title-style: bold; height: 100%; }
+    .tile.t1 { background: $ql-t1; border: round $ql-t1; }
+    .tile.t2 { background: $ql-t2; border: round $ql-t2; }
+    .tile.t3 { background: $ql-t3; border: round $ql-t3; }
+    .tile.white { background: $surface; border: round $ql-border; }
+    #bento { grid-size: 4; grid-columns: 1fr; grid-rows: 7 7 9; grid-gutter: 1 2; height: auto; }
+    #hero { column-span: 2; row-span: 2; padding: 1 3; }
+    #hero-text { width: 1fr; }
+    #hero-title { text-style: bold; color: $ql-ink; }
+    #hero-sub { color: $ql-muted; }
+    #hero-next { margin-top: 1; background: $surface; color: $ql-ink; padding: 1 2; width: auto; height: auto; }
+    #hero-art { width: auto; content-align: right bottom; }
+    #tile-week, #tile-reward { column-span: 2; }
+    #reward-art { width: auto; margin-right: 3; content-align: center middle; }
+    #reward-info { width: 1fr; }
+    Digits { color: $ql-ink; width: 1fr; }
+    #bento Label { color: $ql-muted; }
 
-    TodayPage { height: 1fr; padding-top: 1; }
-    .card { background: $surface; border: round $ql-border; padding: 0 1; height: auto; }
-    .card { border-title-color: $ql-accent-text; border-title-style: bold; }
-    #hero { background: $ql-accent; color: $ql-on-accent; padding: 1 3; height: auto; margin-bottom: 1; }
-    #hero-title { text-style: bold; }
-    #hero-next { background: $ql-soft; color: $ql-ink; width: auto; padding: 0 2; margin-top: 0; }
-    #stats { height: 6; margin-bottom: 1; }
-    .stat { width: 1fr; height: 6; padding: 0 2; margin-right: 1; background: $ql-soft; color: $ql-ink; }
-    .stat:last-child { margin-right: 0; }
-    .stat .caption { text-style: bold; }
-    .stat Digits { width: 1fr; }
-    #today-main { height: auto; }
-    #today-left { width: 2fr; height: auto; min-height: 12; }
-    #today-right { width: 1fr; min-width: 36; margin-left: 2; height: auto; }
-    #today-list { background: transparent; height: auto; max-height: 20; }
-    #today-list > ListItem { background: transparent; color: $foreground; height: 3; padding: 0 1; }
-    #today-list > ListItem.-highlight { background: $ql-soft; color: $ql-ink; }
-    #today-list:focus > ListItem.-highlight { background: $ql-accent; color: $ql-on-accent; }
-    #today-list:focus > ListItem.-highlight .t-pts { color: $ql-on-accent; }
-    #today-list:focus > ListItem.-highlight .t-goal { background: $ql-soft; color: $ql-ink; }
-    .row { height: 3; align-vertical: middle; }
-    .row Label { height: 1; }
-    .mark { width: 3; }
-    .t-title { width: 1fr; }
-    .t-goal { background: $ql-soft; color: $ql-ink; padding: 0 1; margin-right: 2; }
-    .t-pts { color: $ql-accent-text; text-style: bold; width: 6; text-align: right; }
-    #week { height: 6; padding: 0; }
-    .day { width: 1fr; height: 4; content-align: center middle; text-align: center; margin: 0 0; }
-    .day.-today { background: $ql-accent; color: $ql-on-accent; text-style: bold; }
-    .day.-future { color: $ql-border; }
-    #progress { height: 4; margin-top: 1; }
-    #trend { margin-top: 1; height: 4; }
-    Sparkline { height: 2; width: 1fr; }
-    Sparkline > .sparkline--max-color { color: $ql-accent; }
-    Sparkline > .sparkline--min-color { color: $ql-soft; }
+    #today-head { height: 1; margin-bottom: 1; color: $ql-ink; }
+    GoalsPage > Segmented { margin-bottom: 1; }
+    #horizon-boards { height: 1fr; }
 
-    .heading { text-style: bold; color: $text-primary; padding: 1 2 0 2; }
-    #history-title { margin-top: 1; }
-    #history { height: 8; }
-    #report-top { height: 3; padding: 0 2; }
-    #report-top Label { padding: 1 2 0 0; }
+    #shop-scroll { width: 1fr; }
+    #shop-grid { height: auto; grid-gutter: 0 1; }
+    #shop-detail { width: 42; margin-left: 2; height: 1fr; }
+    #detail-art { height: auto; margin: 1 0; content-align: center middle; color: $ql-accent; }
+    #detail-info { height: auto; }
+    #detail-comments { height: auto; margin-top: 1; }
+
+    #report-top { height: 3; }
+    #report-top Label { padding: 1 2 0 0; color: $ql-muted; }
     #report-top Select { width: 24; }
-    #report-summary { padding: 0 2; height: auto; }
-    PlotextPlot { height: 16; margin: 1 2; }
+    #report-summary { height: auto; color: $ql-ink; }
+    PlotextPlot { height: 16; margin-top: 1; }
     """
     BINDINGS = [
-        ("n", "new", "New"),
-        ("c", "complete", "Complete"),
-        ("b", "buy", "Buy"),
-        ("x", "delete_task", "Delete task"),
-        ("t", "cycle_theme", "Color"),
-        Binding("1", "tab('today')", "Today", show=False),
-        Binding("2", "tab('tasks')", "Tasks", show=False),
-        Binding("3", "tab('goals')", "Goals", show=False),
-        Binding("4", "tab('notes')", "Notes", show=False),
-        Binding("5", "tab('shop')", "Shop", show=False),
-        Binding("6", "tab('reports')", "Reports", show=False),
-        ("left_square_bracket", "step(-1)", "Prev page"),
-        ("right_square_bracket", "step(1)", "Next page"),
-        ("q", "quit", "Quit"),
+        Binding("n", "new", "New"),
+        Binding("c", "card('complete')", "Complete"),
+        Binding("s", "card('start')", "Start"),
+        Binding("a", "card_note", "Note"),
+        Binding("x", "card('delete')", "Delete"),
+        Binding("b", "card('buy')", "Buy", show=False),
+        Binding("comma", "card('left')", "Back", show=False),
+        Binding("full_stop", "card('right')", "Forward", show=False),
+        Binding("t", "cycle_theme", "Color"),
+        Binding("left_square_bracket", "step(-1)", "Prev", show=False),
+        Binding("right_square_bracket", "step(1)", "Next", show=False),
+        Binding("1", "tab('home')", show=False),
+        Binding("2", "tab('today')", show=False),
+        Binding("3", "tab('goals')", show=False),
+        Binding("4", "tab('shop')", show=False),
+        Binding("5", "tab('notes')", show=False),
+        Binding("6", "tab('reports')", show=False),
+        Binding("q", "quit", "Quit"),
     ]
 
     def __init__(self, store: Store) -> None:
@@ -113,20 +110,20 @@ class QuestLogApp(App):
     def today(self) -> date:
         return date.today()
 
+    @property
+    def page(self) -> str:
+        return self.query_one("#pages", ContentSwitcher).current or "home"
+
     def compose(self) -> ComposeResult:
-        yield NavBar()
-        with ContentSwitcher(initial="today", id="pages"):
+        yield Hud()
+        yield Segmented(PAGES, id="nav")
+        with ContentSwitcher(initial="home", id="pages"):
+            yield HomePage(id="home")
             yield TodayPage(id="today")
-            with Vertical(id="tasks"):
-                yield DataTable(id="tasks-table", cursor_type="row", zebra_stripes=True)
-            with Vertical(id="goals"):
-                yield DataTable(id="goals-table", cursor_type="row", zebra_stripes=True)
+            yield GoalsPage(id="goals")
+            yield ShopPage(id="shop")
             with Vertical(id="notes"):
                 yield DataTable(id="notes-table", cursor_type="row", zebra_stripes=True)
-            with Vertical(id="shop"):
-                yield DataTable(id="shop-table", cursor_type="row", zebra_stripes=True)
-                yield Label("Purchase history", classes="heading", id="history-title")
-                yield DataTable(id="history", cursor_type="row")
             with Vertical(id="reports"):
                 with VerticalScroll():
                     with Horizontal(id="report-top"):
@@ -143,91 +140,30 @@ class QuestLogApp(App):
         yield Footer()
 
     def on_mount(self) -> None:
-        self.query_one("#tasks-table", DataTable).add_columns("Done", "Task", "Goal", "Pts", "Repeat", "Due")
-        self.query_one("#goals-table", DataTable).add_columns("Goal", "Progress", "Target", "Status")
         self.query_one("#notes-table", DataTable).add_columns("When", "About", "Note")
-        self.query_one("#shop-table", DataTable).add_columns("Prize", "Cost", "Stock", "Status")
-        self.query_one("#history", DataTable).add_columns("Date", "Prize", "Cost")
-        self.query_one(NavBar).set_active("today")
         self.refresh_all()
 
     # Refresh
-    @property
-    def page(self) -> str:
-        return self.query_one(ContentSwitcher).current or "today"
-
     def refresh_all(self) -> None:
-        self.sub_title = f"{self.store.balance()} pts"
-        self.query_one(TodayPage).update_from(self.store, self.today)
-        self.refresh_tasks()
-        self.refresh_goals()
+        today = self.today
+        self.query_one(Hud).update_from(self.store, today)
+        self.query_one(HomePage).update_from(self.store, today)
+        self.query_one(TodayPage).update_from(self.store, today)
+        self.query_one(GoalsPage).update_from(self.store, today)
+        self.query_one(ShopPage).update_from(self.store, today)
         self.refresh_notes()
-        self.refresh_shop()
         self.refresh_reports()
 
-    def _fill(self, table: DataTable, rows: list[tuple[str, tuple]]) -> None:
-        row = table.cursor_row
-        table.clear()
-        for key, cells in rows:
-            table.add_row(*cells, key=key)
-        if table.row_count:
-            table.move_cursor(row=min(row, table.row_count - 1))
-
-    def _selected(self, table_id: str) -> int | None:
-        table = self.query_one(table_id, DataTable)
-        if not table.row_count:
-            return None
-        return int(table.coordinate_to_cell_key(table.cursor_coordinate).row_key.value)
-
-    def refresh_tasks(self) -> None:
-        rows = [
-            (
-                str(t["id"]),
-                (
-                    Text("✔", style="green") if t["done"] else Text("○"),
-                    t["title"],
-                    t["goal_title"] or "-",
-                    t["points"],
-                    t["recurrence"],
-                    t["due_date"] or "-",
-                ),
-            )
-            for t in self.store.tasks(self.today)
-        ]
-        self._fill(self.query_one("#tasks-table", DataTable), rows)
-
-    def refresh_goals(self) -> None:
-        rows = []
-        for g in self.store.goal_progress(self.today):
-            pct = round(100 * g["done"] / g["total"]) if g["total"] else 0
-            rows.append((str(g["id"]), (g["title"], f"{bar(g['done'], g['total'], 12)} {pct}%", g["target_date"] or "-", g["status"])))
-        self._fill(self.query_one("#goals-table", DataTable), rows)
-
     def refresh_notes(self) -> None:
-        rows = []
+        table = self.query_one("#notes-table", DataTable)
+        table.clear()
         for n in self.store.notes():
             about = n["task_title"] or n["goal_title"] or "-"
-            rows.append((str(n["id"]), (n["created_at"][:16], about, n["body"])))
-        self._fill(self.query_one("#notes-table", DataTable), rows)
-
-    def refresh_shop(self) -> None:
-        balance = self.store.balance()
-        rows = []
-        for p in self.store.prizes():
-            if p["stock"] is not None and p["stock"] <= 0:
-                status = "sold out"
-            elif balance >= p["cost"]:
-                status = "can buy"
-            else:
-                status = f"need {p['cost'] - balance} more"
-            rows.append((str(p["id"]), (p["name"], p["cost"], "∞" if p["stock"] is None else p["stock"], status)))
-        self._fill(self.query_one("#shop-table", DataTable), rows)
-        history = [(str(p["id"]), (p["purchased_on"], p["prize_name"], p["cost"])) for p in self.store.purchases()]
-        self._fill(self.query_one("#history", DataTable), history)
+            table.add_row(n["created_at"][:16], about, n["body"])
 
     def refresh_reports(self) -> None:
-        period = self.query_one("#period", Select).value
-        days = PERIODS.get(period, 7)
+        c = self.get_css_variables()
+        days = PERIODS.get(self.query_one("#period", Select).value, 7)
         end = self.today
         start = end - timedelta(days=days - 1)
         report = self.store.report(start, end)
@@ -235,34 +171,57 @@ class QuestLogApp(App):
             f"  {g['goal']:<24} {g['points']:>5} pts  {g['tasks']} task(s)" for g in report["by_goal"]
         ) or "  No completed tasks in this period."
         self.query_one("#report-summary", Static).update(
-            f"[b]Earned:[/b] {report['earned']}   [b]Spent:[/b] {report['spent']}   "
-            f"[b]Completed:[/b] {report['completed']}   [b]Avg/day:[/b] {report['avg_per_day']}\n{goals}"
+            Text.assemble(
+                ("Earned ", c["ql-muted"]), (f"{report['earned']}   ", "bold"),
+                ("Spent ", c["ql-muted"]), (f"{report['spent']}   ", "bold"),
+                ("Completed ", c["ql-muted"]), (f"{report['completed']}   ", "bold"),
+                ("Avg/day ", c["ql-muted"]), (f"{report['avg_per_day']}\n", "bold"),
+                goals,
+            )
         )
-        points = self.store.points_by_day(start, end)
-        plot = self.query_one("#points-plot", PlotextPlot)
-        plot.plt.clear_figure()
-        xs = list(range(len(points)))
-        plot.plt.bar(xs, [v for _, v in points])
-        plot.plt.xticks(xs, [d[5:] for d, _ in points])
-        plot.plt.title("Points earned per day")
-        plot.refresh()
-        balance = self.store.balance_by_day(start, end)
-        plot = self.query_one("#balance-plot", PlotextPlot)
-        plot.plt.clear_figure()
-        xs = list(range(len(balance)))
-        plot.plt.plot(xs, [v for _, v in balance], marker="braille")
-        plot.plt.xticks(xs, [d[5:] for d, _ in balance])
-        plot.plt.title("Point balance")
+        self._chart("#points-plot", "Points earned per day", self.store.points_by_day(start, end), bars=True, c=c)
+        self._chart("#balance-plot", "Point balance", self.store.balance_by_day(start, end), bars=False, c=c)
+
+    def _chart(self, selector: str, title: str, series: list[tuple[str, int]], bars: bool, c: dict) -> None:
+        plot = self.query_one(selector, PlotextPlot)
+        plt = plot.plt
+        plt.clear_figure()
+        xs = list(range(len(series)))
+        if bars:
+            plt.bar(xs, [v for _, v in series], color=_rgb(c["ql-accent"]))
+        else:
+            plt.plot(xs, [v for _, v in series], marker="braille", color=_rgb(c["ql-accent"]))
+        plt.xticks(xs, [d[5:] for d, _ in series])
+        plt.title(title)
+        plt.canvas_color(_rgb(c["surface"]))
+        plt.axes_color(_rgb(c["surface"]))
+        plt.ticks_color(_rgb(c["ql-muted"]))
         plot.refresh()
 
-    # Actions
-    def action_tab(self, tab: str) -> None:
-        self.query_one(ContentSwitcher).current = tab
-        self.query_one(NavBar).set_active(tab)
+    # Navigation
+    def action_tab(self, page: str) -> None:
+        self.query_one("#nav", Segmented).select(page, notify=False)
+        self.query_one("#pages", ContentSwitcher).current = page
+        self.call_after_refresh(self._focus_first, page)
 
     def action_step(self, delta: int) -> None:
         pages = [p for p, _ in PAGES]
         self.action_tab(pages[(pages.index(self.page) + delta) % len(pages)])
+
+    def _focus_first(self, page: str) -> None:
+        for card in self.query_one(f"#{page}").query(Card):
+            if card.region.area:
+                card.focus()
+                return
+
+    def on_segmented_changed(self, event: Segmented.Changed) -> None:
+        if event.segmented.id == "nav":
+            self.query_one("#pages", ContentSwitcher).current = event.value
+            self.call_after_refresh(self._focus_first, event.value)
+
+    def on_select_changed(self, event: Select.Changed) -> None:
+        if event.select.id == "period":
+            self.refresh_reports()
 
     def action_cycle_theme(self) -> None:
         keys = list(THEMES)
@@ -272,78 +231,74 @@ class QuestLogApp(App):
         self.refresh_all()
         self.notify(LABELS[self.color_key], title="Color")
 
-    def action_new(self) -> None:
-        {
-            "goals": self.new_goal,
-            "notes": self.new_note,
-            "shop": self.new_prize,
-        }.get(self.page, self.new_task)()
+    # Card actions
+    def action_card(self, name: str) -> None:
+        card = self.focused
+        if isinstance(card, Card) and name in card.action_names:
+            self._handle(card.board, card.data.id, name)
 
-    def _selected_task(self) -> int | None:
-        if self.page == "today":
-            return self.query_one(TodayPage).selected_task
-        if self.page == "tasks":
-            return self._selected("#tasks-table")
-        return None
+    def action_card_note(self) -> None:
+        card = self.focused
+        if isinstance(card, Card):
+            self._handle(card.board, card.data.id, "comment" if card.board == "shop" else "note")
 
-    def action_complete(self) -> None:
-        task_id = self._selected_task()
-        if task_id is None:
-            return
+    def on_card_action(self, message: CardAction) -> None:
+        self._handle(message.board, message.card_id, message.action)
+
+    def _confirm(self, question: str, do) -> None:
+        def after(yes: bool | None) -> None:
+            if yes:
+                self._run(do)
+
+        self.push_screen(ConfirmScreen(question), after)
+
+    def _run(self, do) -> None:
         try:
-            points = self.store.complete_task(task_id, self.today)
+            do()
         except QuestError as err:
             self.notify(str(err), severity="warning")
             return
-        self.notify(f"+{points} points", title="Task completed")
         self.refresh_all()
 
-    def action_delete_task(self) -> None:
-        task_id = self._selected_task()
-        if task_id is None:
-            return
+    def _handle(self, board: str, card_id: int, action: str) -> None:
+        today, store = self.today, self.store
+        if board == "tasks":
+            if action == "start":
+                self._run(lambda: store.set_doing(card_id, True, today))
+            elif action == "back":
+                self._run(lambda: store.set_doing(card_id, False, today))
+            elif action == "complete":
+                self._run(lambda: self.notify(f"+{store.complete_task(card_id, today)} points", title="Task completed"))
+            elif action == "note":
+                self.new_note(task_id=card_id)
+            elif action == "delete":
+                self._confirm("Delete this task?", lambda: store.delete_task(card_id))
+        elif board == "goals":
+            if action in ("left", "right"):
+                goal = next(g for g in store.goals() if g["id"] == card_id)
+                stage = STAGES[max(0, min(2, STAGES.index(goal["stage"]) + (1 if action == "right" else -1)))]
 
-        def after(confirmed: bool | None) -> None:
-            if confirmed:
-                self.store.delete_task(task_id)
-                self.refresh_all()
+                def move() -> None:
+                    bonus = store.move_goal(card_id, stage, today)
+                    if bonus:
+                        self.notify(f"+{bonus} bonus points", title="Goal reached")
 
-        self.push_screen(ConfirmScreen("Delete this task?"), after)
-
-    def action_buy(self) -> None:
-        if self.page != "shop":
-            return
-        prize_id = self._selected("#shop-table")
-        if prize_id is None:
-            return
-        prize = next(p for p in self.store.prizes() if p["id"] == prize_id)
-
-        def after(confirmed: bool | None) -> None:
-            if not confirmed:
-                return
-            try:
-                name = self.store.buy_prize(prize_id, self.today)
-            except QuestError as err:
-                self.notify(str(err), severity="error")
-                return
-            self.notify(f"Enjoy your {name}!", title="Purchased")
-            self.refresh_all()
-
-        self.push_screen(ConfirmScreen(f"Buy {prize['name']} for {prize['cost']} pts?"), after)
-
-    def on_list_view_selected(self, event: ListView.Selected) -> None:
-        if event.list_view.id == "today-list":
-            self.action_complete()
-
-    def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
-        if event.data_table.id == "tasks-table":
-            self.action_complete()
-        elif event.data_table.id == "shop-table":
-            self.action_buy()
-
-    def on_select_changed(self, event: Select.Changed) -> None:
-        if event.select.id == "period":
-            self.refresh_reports()
+                self._run(move)
+            elif action == "note":
+                self.new_note(goal_id=card_id)
+            elif action == "delete":
+                self._confirm("Delete this goal?", lambda: store.delete_goal(card_id))
+        elif board == "shop":
+            prize = next(p for p in store.prizes() if p["id"] == card_id)
+            if action == "buy":
+                self._confirm(
+                    f"Buy {prize['name']} for {prize['cost']} pts?",
+                    lambda: self.notify(f"Enjoy your {store.buy_prize(card_id, today)}!", title="Purchased"),
+                )
+            elif action == "comment":
+                self.new_comment(card_id)
+            elif action == "delete":
+                self._confirm(f"Remove {prize['name']} from the shop?", lambda: store.delete_prize(card_id))
 
     # Forms
     def _int(self, text: str, label: str, allow_empty: bool = False) -> int | None:
@@ -364,13 +319,15 @@ class QuestLogApp(App):
         except ValueError:
             raise QuestError("Dates must look like 2026-12-31.") from None
 
-    def _submit(self, action) -> None:
-        try:
-            action()
-        except QuestError as err:
-            self.notify(str(err), severity="error")
-            return
-        self.refresh_all()
+    def _form(self, title: str, fields: list[Field], submit) -> None:
+        def after(values: dict | None) -> None:
+            if values:
+                self._run(lambda: submit(values))
+
+        self.push_screen(FormScreen(title, fields), after)
+
+    def action_new(self) -> None:
+        {"goals": self.new_goal, "shop": self.new_prize, "notes": self.new_note}.get(self.page, self.new_task)()
 
     def new_task(self) -> None:
         goals = [(g["title"], g["id"]) for g in self.store.goals()]
@@ -381,50 +338,55 @@ class QuestLogApp(App):
             Field("recurrence", "Repeats", "none", options=[("Once", "none"), ("Daily", "daily"), ("Weekly", "weekly")]),
             Field("due", "Due date (YYYY-MM-DD, optional)"),
         ]
-
-        def after(v: dict | None) -> None:
-            if v:
-                self._submit(
-                    lambda: self.store.add_task(
-                        v["title"], self._int(v["points"], "Points"), v["goal"], v["recurrence"], self._date(v["due"])
-                    )
-                )
-
-        self.push_screen(FormScreen("New task", fields), after)
+        self._form(
+            "New task",
+            fields,
+            lambda v: self.store.add_task(v["title"], self._int(v["points"], "Points"), v["goal"], v["recurrence"], self._date(v["due"])),
+        )
 
     def new_goal(self) -> None:
-        fields = [Field("title", "Goal"), Field("description", "Description"), Field("target", "Target date (YYYY-MM-DD, optional)")]
-
-        def after(v: dict | None) -> None:
-            if v:
-                self._submit(lambda: self.store.add_goal(v["title"], v["description"], self._date(v["target"])))
-
-        self.push_screen(FormScreen("New goal", fields), after)
+        horizon = self.query_one(GoalsPage).horizon
+        fields = [
+            Field("title", "Goal"),
+            Field("horizon", "Board", horizon, options=[(label, key) for key, label in GOAL_HORIZONS]),
+            Field("reward", "Reward points when finished", "50"),
+            Field("description", "Description"),
+            Field("target", "Target date (YYYY-MM-DD, optional)"),
+        ]
+        self._form(
+            "New goal",
+            fields,
+            lambda v: self.store.add_goal(v["title"], v["description"], self._date(v["target"]), v["horizon"], self._int(v["reward"], "Reward")),
+        )
 
     def new_prize(self) -> None:
-        fields = [Field("name", "Prize"), Field("cost", "Cost (points)", "50"), Field("stock", "Stock (blank = unlimited)")]
+        fields = [
+            Field("name", "Prize"),
+            Field("cost", "Cost (points)", "50"),
+            Field("description", "Description"),
+            Field("icon", "Picture", "gift", options=ICON_CHOICES),
+            Field("stock", "Stock (blank = unlimited)"),
+        ]
+        self._form(
+            "New prize",
+            fields,
+            lambda v: self.store.add_prize(v["name"], self._int(v["cost"], "Cost"), self._int(v["stock"], "Stock", True), v["description"], v["icon"]),
+        )
 
-        def after(v: dict | None) -> None:
-            if v:
-                self._submit(
-                    lambda: self.store.add_prize(
-                        v["name"], self._int(v["cost"], "Cost"), self._int(v["stock"], "Stock", allow_empty=True)
-                    )
-                )
+    def new_comment(self, prize_id: int) -> None:
+        self._form("New comment", [Field("body", "Comment")], lambda v: self.store.add_prize_comment(prize_id, v["body"]))
 
-        self.push_screen(FormScreen("New prize", fields), after)
-
-    def new_note(self) -> None:
+    def new_note(self, task_id: int | None = None, goal_id: int | None = None) -> None:
         goals = [(g["title"], g["id"]) for g in self.store.goals()]
         tasks = [(t["title"], t["id"]) for t in self.store.tasks(self.today)]
-        fields = [
-            Field("body", "Note / comment"),
-            Field("goal", "Goal (optional)", options=goals, allow_blank=True),
-            Field("task", "Task (optional)", options=tasks, allow_blank=True),
-        ]
-
-        def after(v: dict | None) -> None:
-            if v:
-                self._submit(lambda: self.store.add_note(v["body"], v["goal"], v["task"]))
-
-        self.push_screen(FormScreen("New note", fields), after)
+        fields = [Field("body", "Note / comment")]
+        if task_id is None and goal_id is None:
+            fields += [
+                Field("goal", "Goal (optional)", options=goals, allow_blank=True),
+                Field("task", "Task (optional)", options=tasks, allow_blank=True),
+            ]
+        self._form(
+            "New note",
+            fields,
+            lambda v: self.store.add_note(v["body"], v.get("goal", goal_id), v.get("task", task_id)),
+        )

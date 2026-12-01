@@ -17,18 +17,55 @@ class Store:
         self.conn = conn
 
     # Goals
-    def add_goal(self, title: str, description: str = "", target_date: str | None = None) -> int:
+    def add_goal(
+        self,
+        title: str,
+        description: str = "",
+        target_date: str | None = None,
+        horizon: str = "long",
+        reward: int = 0,
+    ) -> int:
         if not title.strip():
             raise QuestError("Goal title is required.")
+        if horizon not in ("long", "month", "week"):
+            raise QuestError("Horizon must be long, month or week.")
+        if reward < 0:
+            raise QuestError("Reward cannot be negative.")
         with self.conn:
             cur = self.conn.execute(
-                "INSERT INTO goals (title, description, target_date) VALUES (?, ?, ?)",
-                (title.strip(), description.strip(), target_date or None),
+                "INSERT INTO goals (title, description, target_date, horizon, reward) VALUES (?, ?, ?, ?, ?)",
+                (title.strip(), description.strip(), target_date or None, horizon, reward),
             )
         return cur.lastrowid
 
     def goals(self) -> list[sqlite3.Row]:
-        return self.conn.execute("SELECT * FROM goals ORDER BY status, id").fetchall()
+        return self.conn.execute("SELECT * FROM goals ORDER BY id").fetchall()
+
+    def move_goal(self, goal_id: int, stage: str, today: date) -> int:
+        """Move a goal between board columns; returns bonus points when it is first finished."""
+        if stage not in ("todo", "doing", "done"):
+            raise QuestError("Unknown stage.")
+        goal = self.conn.execute("SELECT * FROM goals WHERE id = ?", (goal_id,)).fetchone()
+        if goal is None:
+            raise QuestError("Goal not found.")
+        bonus = 0
+        with self.conn:
+            self.conn.execute(
+                "UPDATE goals SET stage = ?, status = ? WHERE id = ?",
+                (stage, "done" if stage == "done" else "active", goal_id),
+            )
+            if stage == "done" and not goal["rewarded"] and goal["reward"] > 0:
+                bonus = goal["reward"]
+                self.conn.execute("UPDATE goals SET rewarded = 1 WHERE id = ?", (goal_id,))
+                self.conn.execute(
+                    "INSERT INTO ledger (day, kind, delta, reason, goal_id) VALUES (?, 'bonus', ?, ?, ?)",
+                    (today.isoformat(), bonus, f"Goal reached: {goal['title']}", goal_id),
+                )
+        return bonus
+
+    def delete_goal(self, goal_id: int) -> None:
+        with self.conn:
+            self.conn.execute("DELETE FROM goals WHERE id = ?", (goal_id,))
 
     def goal_progress(self, today: date) -> list[dict]:
         """Share of each goal's tasks that are done in their current period."""
@@ -84,7 +121,18 @@ class Store:
             """,
             {"today": today.isoformat(), "week_start": _week_start(today).isoformat()},
         ).fetchall()
-        return [dict(r) for r in rows]
+        tasks = []
+        for r in rows:
+            task = dict(r)
+            task["stage"] = "done" if task["done"] else "doing" if task["doing_on"] == today.isoformat() else "todo"
+            tasks.append(task)
+        return tasks
+
+    def set_doing(self, task_id: int, doing: bool, today: date) -> None:
+        with self.conn:
+            self.conn.execute(
+                "UPDATE tasks SET doing_on = ? WHERE id = ?", (today.isoformat() if doing else None, task_id)
+            )
 
     def todays_tasks(self, today: date) -> list[dict]:
         """Tasks relevant today: repeating ones, and one-offs that are due, open, or finished today."""
@@ -150,19 +198,52 @@ class Store:
     def balance(self) -> int:
         return self.conn.execute("SELECT COALESCE(SUM(delta), 0) FROM ledger").fetchone()[0]
 
-    def add_prize(self, name: str, cost: int, stock: int | None = None) -> int:
+    def add_prize(
+        self, name: str, cost: int, stock: int | None = None, description: str = "", icon: str = "gift"
+    ) -> int:
         if not name.strip():
             raise QuestError("Prize name is required.")
         if cost <= 0:
             raise QuestError("Cost must be greater than zero.")
         with self.conn:
             cur = self.conn.execute(
-                "INSERT INTO prizes (name, cost, stock) VALUES (?, ?, ?)", (name.strip(), cost, stock)
+                "INSERT INTO prizes (name, cost, stock, description, icon) VALUES (?, ?, ?, ?, ?)",
+                (name.strip(), cost, stock, description.strip(), icon),
             )
         return cur.lastrowid
 
     def prizes(self) -> list[sqlite3.Row]:
-        return self.conn.execute("SELECT * FROM prizes ORDER BY cost, id").fetchall()
+        return self.conn.execute(
+            """
+            SELECT p.*, (SELECT COUNT(*) FROM prize_comments c WHERE c.prize_id = p.id) AS comments
+            FROM prizes p ORDER BY p.cost, p.id
+            """
+        ).fetchall()
+
+    def delete_prize(self, prize_id: int) -> None:
+        with self.conn:
+            self.conn.execute("DELETE FROM prizes WHERE id = ?", (prize_id,))
+
+    def add_prize_comment(self, prize_id: int, body: str) -> int:
+        if not body.strip():
+            raise QuestError("Comment text is required.")
+        with self.conn:
+            cur = self.conn.execute(
+                "INSERT INTO prize_comments (prize_id, body) VALUES (?, ?)", (prize_id, body.strip())
+            )
+        return cur.lastrowid
+
+    def prize_comments(self, prize_id: int) -> list[sqlite3.Row]:
+        return self.conn.execute(
+            "SELECT * FROM prize_comments WHERE prize_id = ? ORDER BY id DESC", (prize_id,)
+        ).fetchall()
+
+    def next_prize(self) -> sqlite3.Row | None:
+        """Cheapest in-stock prize the balance can't cover yet."""
+        return self.conn.execute(
+            "SELECT * FROM prizes WHERE cost > ? AND (stock IS NULL OR stock > 0) ORDER BY cost LIMIT 1",
+            (self.balance(),),
+        ).fetchone()
 
     def purchases(self) -> list[sqlite3.Row]:
         return self.conn.execute("SELECT * FROM purchases ORDER BY id DESC").fetchall()
@@ -278,12 +359,22 @@ class Store:
     def seed_if_empty(self) -> None:
         if self.conn.execute("SELECT COUNT(*) FROM goals").fetchone()[0] or self.prizes():
             return
-        fitness = self.add_goal("Get fit", "Build a steady exercise habit")
-        learn = self.add_goal("Learn Python", "Finish a small project")
+        fitness = self.add_goal("Get fit", "Build a steady exercise habit", horizon="month", reward=120)
+        learn = self.add_goal("Learn Python", "Finish a small project", horizon="long", reward=300)
+        ship = self.add_goal("Ship the CLI app", "Polish and demo it", horizon="week", reward=60)
+        self.add_goal("Run a 10k", "Train up to ten kilometres", horizon="long", reward=400)
+        self.add_goal("Read two books", "One fiction, one non-fiction", horizon="month", reward=100)
+        self.add_goal("Meal prep Sunday", "Lunches sorted for the week", horizon="week", reward=30)
+        self.move_goal(fitness, "doing", date.today())
+        self.move_goal(ship, "doing", date.today())
         self.add_task("Morning walk", 10, fitness, "daily")
         self.add_task("Gym session", 30, fitness, "weekly")
         self.add_task("Study 30 minutes", 20, learn, "daily")
-        self.add_task("Build a CLI app", 100, learn)
-        self.add_prize("Coffee break", 50)
-        self.add_prize("Movie night", 150, 5)
-        self.add_prize("New book", 300, 3)
+        self.add_task("Build a CLI app", 100, ship)
+        self.add_prize("Coffee break", 50, description="A proper cafe coffee. Sit down, no laptop.", icon="coffee")
+        self.add_prize("Game hour", 80, description="One guilt-free hour of your favourite game.", icon="game")
+        self.add_prize("Pizza night", 120, 4, "Order the good pizza. Extra cheese is allowed.", "pizza")
+        self.add_prize("Movie night", 150, 5, "Pick any film, make snacks, phone on silent.", "movie")
+        movie_book = self.add_prize("New book", 300, 3, "One new book from the shelf you keep eyeing.", "book")
+        self.add_prize("Big treat", 600, 1, "Something you have wanted for a while.", "trophy")
+        self.add_prize_comment(movie_book, "Saving this one for the long weekend.")

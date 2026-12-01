@@ -72,6 +72,34 @@ def test_todays_tasks_hides_old_and_future_one_offs(store):
     assert {t["title"] for t in store.todays_tasks(TODAY)} == {"Now", "Daily"}
 
 
+def test_move_goal_awards_bonus_once(store):
+    goal = store.add_goal("Run", horizon="week", reward=50)
+    assert store.move_goal(goal, "done", TODAY) == 50
+    store.move_goal(goal, "doing", TODAY)
+    assert store.move_goal(goal, "done", TODAY) == 0
+    assert store.balance() == 50
+
+
+def test_task_stage_follows_doing_and_done(store):
+    task = store.add_task("Write", 10, recurrence="daily")
+    assert store.tasks(TODAY)[0]["stage"] == "todo"
+    store.set_doing(task, True, TODAY)
+    assert store.tasks(TODAY)[0]["stage"] == "doing"
+    assert store.tasks(TODAY + timedelta(days=1))[0]["stage"] == "todo"
+    store.complete_task(task, TODAY)
+    assert store.tasks(TODAY)[0]["stage"] == "done"
+
+
+def test_prize_comments_and_next_prize(store):
+    cheap = store.add_prize("Tea", 20, description="Green")
+    store.add_prize("Trip", 500)
+    store.add_prize_comment(cheap, "Soon")
+    assert store.prizes()[0]["comments"] == 1
+    assert store.next_prize()["name"] == "Tea"
+    store.complete_task(store.add_task("Big", 100), TODAY)
+    assert store.next_prize()["name"] == "Trip"
+
+
 def test_goal_progress_and_streak(store):
     goal = store.add_goal("Fit")
     a = store.add_task("A", 5, goal, "daily")
