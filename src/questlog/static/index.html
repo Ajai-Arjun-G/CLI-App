@@ -39,13 +39,13 @@ button.btn:hover{border-color:var(--blue2)}
 button.btn.pri{background:var(--blue);border-color:var(--blue)}
 button.btn.pri:hover{background:#198be6}
 button.btn:disabled{opacity:.4;cursor:not-allowed}
-button.btn.sm{padding:2px 8px;font-size:12px}
+button.btn.sm{padding:2px 8px;font-size:12px;white-space:nowrap}
 .toolbar{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
 .toolbar .sp{flex:1}
 .pill{border:1px solid var(--line);background:var(--panel);color:var(--mute);border-radius:99px;padding:3px 12px;cursor:pointer;font:inherit}
 .pill.on{color:var(--text);border-color:var(--blue);background:#0b2a45}
 .prize{display:flex;flex-direction:column;gap:8px;position:relative}
-.prize button.btn{white-space:nowrap}.prize .ic{font-size:30px;line-height:1}
+.prize button.btn{white-space:nowrap}.prize .bar{flex:none}.prize .ic{font-size:30px;line-height:1}
 .prize .cost{color:var(--gold);font-weight:700}
 .prize.locked{opacity:.75}
 .prize.star{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
