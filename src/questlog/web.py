@@ -43,6 +43,7 @@ def build_state(store: Store, days: int = 7, today: date | None = None) -> dict:
     ready = store.ready_counts()
     for p in prizes:
         p["ready"] = ready.get(p["id"], 0)
+        p["eta"] = store.eta_days(p["cost"], today)
         p["comment_list"] = [dict(c) for c in store.prize_comments(p["id"])[:5]]
     saved = store.get_setting("theme", DEFAULT)
     nxt = store.next_prize()
@@ -54,7 +55,7 @@ def build_state(store: Store, days: int = 7, today: date | None = None) -> dict:
         "goals": store.goal_progress(today),
         "notes": [dict(n) for n in store.notes()],
         "prizes": prizes,
-        "next_prize": dict(nxt) if nxt else None,
+        "next_prize": {**dict(nxt), "eta": store.eta_days(nxt["cost"], today)} if nxt else None,
         "purchases": [dict(p) for p in store.purchases()],
         "achievements": store.achievements(today),
         "week": store.points_by_day(monday, monday + timedelta(days=6)),

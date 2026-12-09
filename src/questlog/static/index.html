@@ -28,28 +28,52 @@ main{padding:22px 24px}
 .row{display:flex;align-items:center;gap:10px}
 
 /* bento */
-.bento{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;grid-auto-rows:minmax(250px,auto)}
-.tile{position:relative;padding:20px 22px;min-width:0}
+.bento{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
+.tile{position:relative;padding:22px 24px;min-width:0}
 .tile::before{content:"";position:absolute;inset:6px;border:1px solid var(--line);pointer-events:none}
 .tile.plain{background:var(--bg)}
-.hero{grid-column:span 2;background:var(--hero);color:var(--hero-fg);display:flex;gap:22px;padding:22px 28px}
-.hero .left{flex:1;min-width:0}.hero h2{font-size:18px;margin:18px 0 0}
+.hero{grid-column:1/3;grid-row:1/3;background:var(--hero);color:var(--hero-fg);padding:26px 30px;display:flex;flex-direction:column}
 .hero .eb{color:var(--eyebrow)}
-.hero .lvl{margin-top:18px}
-.hero .lvl .bar{background:var(--track);max-width:140px;display:inline-block;vertical-align:middle;height:12px}.hero .lvl .bar i{background:var(--yellow)}
-.panel{flex:1;background:var(--panel);color:var(--panel-fg);padding:16px 18px;min-width:0}
-.panel .r{display:flex;justify-content:space-between;gap:8px;white-space:nowrap}
-.panel .r span:first-child{overflow:hidden;text-overflow:ellipsis}
-.today{background:var(--today);color:var(--today-fg)}.streak{background:var(--streak);color:var(--streak-fg)}
+.hero h2{font-size:26px;line-height:1.2;margin:10px 0 4px}
+.hero .sub{opacity:.8}
+.hero .lvl{margin:16px 0 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.hero .lvl .bar{background:var(--track);width:170px;flex:none;height:12px}.hero .lvl .bar i{background:var(--yellow)}
+.upnext{background:var(--panel);color:var(--panel-fg);padding:14px 16px;margin-top:20px;flex:1}
+.upnext .eb{margin-bottom:6px;color:var(--panel-fg)}
+.trow{display:flex;align-items:center;gap:12px;padding:7px 0;border-top:1px solid var(--track)}
+.trow:first-of-type{border-top:0}
+.trow .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.check{width:26px;height:26px;border:2px solid var(--ink);background:transparent;cursor:pointer;padding:0;font-weight:700;line-height:1;color:var(--ink)}
+.check:hover{background:var(--red)}
+.check.on{background:var(--ink);color:var(--panel)}
+.trow.done .t{text-decoration:line-through;opacity:.55}
+.trow b{white-space:nowrap}
+.alldone{padding:14px 0;font-weight:700}
+.bal{background:var(--today);color:var(--today-fg)}.streak{background:var(--streak);color:var(--streak-fg)}
 .reward{background:var(--reward);color:var(--reward-fg)}
-pre.fig{margin:6px 0 4px;font:inherit;font-weight:700;line-height:1;font-size:19px;letter-spacing:-1px;white-space:pre}
-.hatch{height:70px;margin-top:14px;background:repeating-linear-gradient(135deg,transparent 0 7px,var(--hatch) 7px 8px)}
-.week .chart{display:flex;align-items:flex-end;gap:10px;height:170px;margin-top:10px;position:relative}
-.week .col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;position:relative}
-.week .col i{display:block;width:70%;min-height:4px;background:var(--ink)}.week .col i.hit{background:var(--red)}
-.week .col small{margin-top:6px}
-.goalline{position:absolute;left:0;right:0;border-top:2px dashed var(--ink);opacity:.6}
-.week .x{display:flex;gap:10px}.week .x small{flex:1;text-align:center}
+.bal .sub,.streak .sub,.reward .sub{opacity:.75}
+pre.fig{margin:8px 0 4px;font:inherit;font-weight:700;line-height:1;font-size:19px;letter-spacing:-1px;white-space:pre}
+.dots{display:flex;gap:7px;margin-top:12px}
+.dots span{flex:1;text-align:center;font-size:11px}
+.dots i{display:block;height:14px;margin-bottom:3px;border:2px solid var(--ink)}
+.dots i.on{background:var(--ink)}.dots i.now{border-color:var(--red)}
+.saving{grid-column:3/5;background:var(--reward);color:var(--reward-fg);display:flex;gap:22px;align-items:center}
+.saving pre{margin:0;font:inherit;line-height:1.1;flex:none}
+.saving .info{flex:1;min-width:0}
+.saving h3{margin:2px 0 8px;font-size:20px}
+.saving .bar{height:18px;background:var(--track)}.saving .bar i{background:var(--red)}
+.hatch{height:10px;margin-top:12px;background:repeating-linear-gradient(135deg,transparent 0 5px,var(--hatch) 5px 6px)}
+.week .chart{display:flex;align-items:flex-end;gap:12px;height:190px;margin-top:12px;position:relative;border-bottom:2px solid var(--ink)}
+.week .col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%}
+.week .col i{display:block;width:100%;min-height:3px;background:var(--ink)}.week .col i.hit{background:var(--red)}
+.week .col em{font-style:normal;font-size:12px;margin-bottom:3px}
+.week .x{display:flex;gap:12px;margin-top:4px}.week .x small{flex:1;text-align:center}.week .x small.now{font-weight:700;text-decoration:underline}
+.goalline{position:absolute;left:0;right:0;border-top:2px dashed var(--ink);opacity:.55}
+.gl{margin-top:12px}.gl .row{margin-top:3px}
+.pack .it{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:6px 0;border-top:1px solid var(--track)}
+.pack .it:first-of-type{border-top:0}
+.link{background:none;border:0;padding:0;text-decoration:underline;cursor:pointer;font-weight:700}
+.btnrow{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
 
 /* boards */
 .board{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;align-items:start}
@@ -74,20 +98,48 @@ pre.fig{margin:6px 0 4px;font:inherit;font-weight:700;line-height:1;font-size:19
 .seg2 button.on{background:var(--nav-on);color:var(--nav-on-fg);font-weight:700;border-bottom-color:var(--red)}
 
 /* shop */
-.shop{display:grid;grid-template-columns:1fr 360px;gap:22px;align-items:start}
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px}
-.prize{position:relative;padding:18px 20px;background:var(--bg);cursor:pointer;display:flex;flex-direction:column;gap:8px;min-width:0;outline:none}
+.banner{background:var(--hero);color:var(--hero-fg);display:flex;gap:28px;align-items:center;padding:24px 30px;margin-bottom:22px}
+.banner .eb{color:var(--eyebrow)}
+.banner pre{margin:0;font:inherit;line-height:1.1;background:var(--panel);color:var(--panel-fg);padding:12px 18px;flex:none}
+.banner .info{flex:1;min-width:0}.banner h2{margin:4px 0 10px;font-size:24px}
+.banner .bar{height:20px;background:var(--track);max-width:520px}.banner .bar i{background:var(--yellow)}
+.banner .eta{margin-top:8px}
+.banner .big{font-size:38px;font-weight:700;line-height:1;white-space:nowrap}
+.banner .key{background:var(--panel);color:var(--panel-fg)}
+.sec{display:flex;align-items:center;gap:14px;margin:26px 0 12px;font-weight:700;text-transform:uppercase}
+.sec::after{content:"";flex:1;border-top:1px solid var(--line)}
+.sec small{font-weight:400;text-transform:none;color:var(--muted)}
+.shop{display:grid;grid-template-columns:1fr 340px;gap:22px;align-items:start}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:18px}
+.prize{position:relative;padding:18px 20px 20px;background:var(--bg);cursor:pointer;display:flex;flex-direction:column;gap:6px;min-width:0;outline:none;transition:transform .12s}
+.prize:hover{transform:translateY(-3px)}
 .prize::before{content:"";position:absolute;inset:6px;border:1px solid var(--line);pointer-events:none}
 .prize.yellow{background:var(--yellow)}.prize.sky{background:var(--sky)}.prize.khaki{background:var(--khaki)}
+.prize.out{background:repeating-linear-gradient(135deg,var(--bg) 0 8px,var(--track) 8px 9px)}
 .prize.sel::before{inset:5px;border:3px solid var(--red)}
-.prize pre{margin:0 auto 6px;font:inherit;line-height:1.1;text-align:left;min-height:84px}
-.prize .name{font-weight:700}.prize .acts{display:none;gap:6px;flex-wrap:wrap;margin-top:4px}.prize.sel .acts,.prize:hover .acts,.prize:focus .acts{display:flex}
-.prize .ft{font-size:13px}
+.prize pre{margin:2px auto 8px;font:inherit;line-height:1.1;text-align:left;min-height:84px}
+.prize .top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.prize .name{font-weight:700;font-size:16px}
+.prize .price{font-size:26px;font-weight:700;line-height:1.1}
+.prize .price small{font-size:13px;font-weight:400}
+.prize .badge{font-size:11px;text-transform:uppercase;border:1px solid var(--ink);padding:0 6px;white-space:nowrap}
+.prize .star{background:none;border:0;cursor:pointer;font-size:20px;line-height:1;padding:0}
+.prize .star:hover{color:var(--red)}
+.prize .ft{font-size:13px;min-height:19px}
+.prize .acts{display:flex;gap:8px;margin-top:6px}
+.prize .acts .key{padding:5px 10px}.prize .acts .buy{flex:1;padding:6px 12px;background:var(--ink);color:var(--bg)}
+.prize .acts .buy:hover{background:var(--red);color:var(--ink)}
+.prize .acts .buy:disabled{background:transparent;color:var(--ink);border:1px solid var(--ink);opacity:.7}
+.prize .more{display:none}
+.prize.sel .more,.prize:hover .more{display:inline-block}
 .detail{background:var(--detail);color:var(--detail-fg);padding:22px 24px;position:sticky;top:12px}
 .detail h3{margin:4px 0}.detail .gold{color:var(--yellow);font-weight:700}
 .detail .eb{color:var(--detail-fg)}.detail hr{border:0;border-top:1px solid color-mix(in srgb,var(--detail-fg) 30%,transparent);margin:16px 0}
 .detail .cm{margin:6px 0}
 .detail .key{background:var(--detail-fg);color:var(--detail)}
+.rewards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.rw{background:var(--card);padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;border-left:8px solid var(--yellow)}
+.rw.used{border-left-color:var(--khaki);opacity:.6}
 table{width:100%;border-collapse:collapse;background:var(--card)}
 th{background:var(--nav);color:var(--nav-fg);text-align:left;padding:5px 12px}
 td{padding:6px 12px;border-bottom:1px solid var(--track)}
@@ -110,8 +162,8 @@ label{display:block;margin-top:10px;font-size:12px;text-transform:uppercase;colo
 input,select,textarea{width:100%;background:var(--card);border:1px solid var(--line);padding:6px 8px;margin-top:3px;border-radius:0}
 input:focus,select:focus{outline:2px solid var(--red)}
 .actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
-@media(max-width:900px){.bento{grid-template-columns:repeat(2,1fr)}.hero{grid-column:span 2;flex-direction:column}.board,.shop{grid-template-columns:1fr}.detail{position:static}}
-@media(max-width:560px){.bento{grid-template-columns:1fr}.hero,.week{grid-column:auto}nav button{padding:8px 12px}}
+@media(max-width:980px){.bento{grid-template-columns:repeat(2,1fr)}.hero,.saving,.bento .span2{grid-column:1/3;grid-row:auto}.board,.shop{grid-template-columns:1fr}.detail{position:static}.banner{flex-direction:column;align-items:flex-start}}
+@media(max-width:560px){.bento{grid-template-columns:1fr}.hero,.saving,.bento .span2{grid-column:auto}nav button{padding:8px 12px}.saving{flex-direction:column;align-items:flex-start}}
 </style>
 </head>
 <body>
@@ -170,22 +222,29 @@ function render(){
 }
 
 // ---------- pages
+function artHtml(n){const L=S.art[n]||S.art.gift,w=Math.max(...L.map(x=>x.length));return `<pre>${esc(L.map(x=>x.padEnd(w)).join("\n"))}</pre>`}
+function etaText(p,bal){const g=p.cost-bal;if(g<=0)return "You can buy this now";if(p.eta===null)return `${g} pts to go`;return `${g} pts to go · about ${plural(p.eta,"day")} at your pace`}
+function taskRow(t){return `<div class="trow ${t.done?"done":""}"><button class="check ${t.done?"on":""}" ${t.done?"disabled":`data-act="task-complete" data-id="${t.id}" title="Mark done"`}>${t.done?"✓":""}</button><span class="t">${esc(t.title)}</span><b>+${t.points}</b></div>`}
 function home(){
-  const s=S.summary,l=s.level,pending=S.tasks.filter(t=>t.stage!=="done").slice(0,4),left=s.total-s.done;
+  const s=S.summary,l=s.level,left=s.total-s.done,n=S.next_prize;
   const hr=new Date().getHours(),greet=hr<12?"Good morning.":hr<18?"Good afternoon.":"Good evening.";
   const d=new Date(S.today+"T12:00:00"),dateStr=d.toLocaleDateString("en-GB",{weekday:"long",day:"2-digit",month:"long"});
-  const n=S.next_prize,g=S.daily_goal,max=Math.max(g,...S.week.map(x=>x[1]),1);
-  const wk=S.week.map(([dt,v])=>`<div class="col"><i class="${!g||v>=g?"hit":""}" style="height:${v?Math.max(3,100*v/max):2}%" title="${dt}: ${v} pts"></i></div>`).join("");
-  const wl=S.week.map(([dt])=>`<small>${new Date(dt+"T12:00:00").toLocaleDateString("en-GB",{weekday:"short"}).toUpperCase()}</small>`).join("");
+  const g=S.daily_goal,max=Math.max(g,...S.week.map(x=>x[1]),1);
+  const open=S.tasks.filter(t=>t.stage!=="done"),shown=[...open.slice(0,5),...S.tasks.filter(t=>t.stage==="done").slice(0,Math.max(0,5-open.length))];
+  const wk=S.week.map(([dt,v])=>`<div class="col">${v?`<em>${v}</em>`:""}<i class="${!g||v>=g?"hit":""}" style="height:${v?Math.max(4,88*v/max):1}%" title="${dt}: ${v} pts"></i></div>`).join("");
+  const wl=S.week.map(([dt])=>`<small class="${dt===S.today?"now":""}">${new Date(dt+"T12:00:00").toLocaleDateString("en-GB",{weekday:"short"}).toUpperCase()}</small>`).join("");
+  const dots=S.week.map(([dt,v])=>`<span><i class="${v>0?"on":""} ${dt===S.today?"now":""}"></i>${new Date(dt+"T12:00:00").toLocaleDateString("en-GB",{weekday:"narrow"})}</span>`).join("");
+  const pack=S.purchases.filter(x=>!x.used_on).slice(0,4);
   return `<div class="bento">
-  <div class="tile hero"><div class="left"><p class="eb">${esc(dateStr)}</p><h2>${greet}<br>${left?plural(left,"task")+" left.":"All clear today."}</h2>
-    <div class="lvl"><p class="eb">Level ${l.level} · ${esc(l.title)}</p><div class="bar"><i style="width:${pct(l.into,l.span)}%"></i></div> <span>${l.next-l.xp} XP to go</span></div></div>
-    <div class="panel"><p class="eb">Next up</p>${pending.map(t=>`<div class="r"><span>□ ${esc(t.title)}</span><b>+${t.points}</b></div>`).join("")||"Nothing pending."}</div></div>
-  <div class="tile today"><p class="eb">Today</p>${big(`${s.done} / ${s.total}`)}<div>tasks done</div></div>
-  <div class="tile streak"><p class="eb">Streak</p>${big(String(s.streak),s.streak===1?"  day":"  days")}<div>keep it going</div></div>
-  <div class="tile plain" style="grid-column:span 2"><p class="eb">This week${g?"  ·  goal line - - -":""}</p><div class="week"><div class="chart">${g?`<div class="goalline" style="bottom:${100*g/max}%"></div>`:""}${wk}</div><div class="x">${wl}</div></div></div>
-  <div class="tile plain"><p class="eb">Goals</p>${HORIZONS.map(([k,lbl])=>{const m=S.goals.filter(x=>x.horizon===k),dn=m.filter(x=>x.stage==="done").length;return `<div style="margin-top:8px">${lbl}  ${dn}/${m.length}${m.length?bar(dn,m.length):""}</div>`}).join("")}</div>
-  <div class="tile reward"><p class="eb">${n&&n.saving?"Saving for":"Next reward"}</p>${n?`<div><b>${esc(n.name)}</b><br>${n.cost} pts</div><div class="row" style="margin-top:14px">${bar(s.balance,n.cost)}</div><b>${Math.max(0,n.cost-s.balance)} more to go</b>`:`<div>Every prize is unlocked.<br>Time to treat yourself.</div>`}<div class="hatch"></div></div>
+  <div class="tile hero"><p class="eb">${esc(dateStr)}</p><h2>${greet}<br>${left?plural(left,"task")+" left today.":"All clear today."}</h2>
+    <div class="lvl"><span class="eb">Level ${l.level} · ${esc(l.title)}</span><div class="bar"><i style="width:${pct(l.into,l.span)}%"></i></div><span class="sub">${l.next-l.xp} XP to go</span></div>
+    <div class="upnext"><p class="eb">${left?"Up next · tap a box when it's done":"Today"}</p>${shown.map(taskRow).join("")||'<div class="alldone">Nothing planned. Add a task on the Today page.</div>'}${left===0&&S.tasks.length?'<div class="alldone">All clear. Go spend some points.</div>':""}</div></div>
+  <div class="tile bal"><p class="eb">Points</p>${big(String(s.balance))}<div class="sub">${s.pace} per day lately</div><div class="btnrow"><button class="key big" data-t="shop">Open shop</button></div></div>
+  <div class="tile streak"><p class="eb">Streak</p>${big(String(s.streak),s.streak===1?"  day":"  days")}<div class="dots">${dots}</div></div>
+  <div class="tile saving">${n?`${artHtml(n.icon)}<div class="info"><p class="eb">${n.saving?"Saving for":"Next reward"}</p><h3>${esc(n.name)} · ${n.cost} pts</h3><div class="bar"><i style="width:${pct(s.balance,n.cost)}%"></i></div><div style="margin-top:8px"><b>${esc(etaText(n,s.balance))}</b></div><div class="btnrow" style="margin-top:10px"><button class="key big" data-t="shop">See in shop</button>${s.balance>=n.cost?`<button class="key big" style="background:var(--red);color:var(--ink)" data-act="buy" data-id="${n.id}">Buy it</button>`:""}</div></div>`:`<div class="info"><p class="eb">Saving for</p><h3>Nothing yet</h3><div>Add a prize in the shop to start saving.</div></div>`}</div>
+  <div class="tile plain span2" style="grid-column:1/3"><p class="eb">This week${g?"  ·  dashed line = daily goal":""}</p><div class="week"><div class="chart">${g?`<div class="goalline" style="bottom:${88*g/max}%"></div>`:""}${wk}</div><div class="x">${wl}</div></div></div>
+  <div class="tile plain"><p class="eb">Goals</p>${HORIZONS.map(([k,lbl])=>{const m=S.goals.filter(x=>x.horizon===k),dn=m.filter(x=>x.stage==="done").length;return `<div class="gl">${lbl} <b>${dn}/${m.length}</b>${m.length?`<div class="row">${bar(dn,m.length)}</div>`:""}</div>`}).join("")}<div class="btnrow"><button class="link" data-t="goals">Open goals</button></div></div>
+  <div class="tile plain pack"><p class="eb">Ready to enjoy</p>${pack.map(x=>`<div class="it"><span>${esc(x.prize_name)}</span><button class="key" data-act="use-purchase" data-id="${x.id}">Enjoy</button></div>`).join("")||'<div class="empty">Nothing waiting. Rewards you buy show up here.</div>'}</div>
   </div>`;
 }
 function kcard(t,board){
@@ -208,27 +267,34 @@ function today(){
 function goals(){
   return `<div class="pagebar"><div class="seg2">${HORIZONS.map(([k,l])=>`<button class="${k===horizon?"on":""}" data-act="horizon" data-v="${k}">${l}</button>`).join("")}</div><span class="sp"></span><button class="key big" data-act="new-goal">+ New goal</button></div>${boardHtml(S.goals.filter(g=>g.horizon===horizon),"goal")}`;
 }
-function artHtml(n){const L=S.art[n]||S.art.gift,w=Math.max(...L.map(x=>x.length));return `<pre>${esc(L.map(x=>x.padEnd(w)).join("\n"))}</pre>`}
+function prizeCard(p,tone,bal){
+  const out=p.stock!==null&&p.stock<=0,gap=p.cost-bal,can=!out&&gap<=0;
+  const note=out?"Sold out":can?"Ready to buy":p.eta===null?`${gap} to go`:`${gap} to go · ~${plural(p.eta,"day")}`;
+  return `<div class="prize ${out?"out":tone} ${p.id===selPrize?"sel":""}" data-act="select" data-id="${p.id}" tabindex="0">
+    <div class="top"><span class="badge">${p.stock===null?"unlimited":out?"sold out":p.stock+" left"}</span><button class="star" data-act="save" data-id="${p.id}" title="${p.saving?"Stop saving for this":"Save up for this"}">${p.saving?"★":"☆"}</button></div>
+    ${artHtml(p.icon)}<div class="name">${esc(p.name)}</div><div class="price">◆ ${p.cost}</div>
+    <div class="row tone">${bar(Math.min(bal,p.cost),p.cost)}</div>
+    <div class="ft">${note}${p.ready?` · <b>${p.ready} to enjoy</b>`:""}</div>
+    <div class="acts">${out?"":`<button class="key buy" data-act="${can?"buy":"save"}" data-id="${p.id}" ${can||true?"":"disabled"}>${can?`Buy · ${p.cost}`:p.saving?"★ Saving":"☆ Save up"}</button>`}${p.ready?`<button class="key" data-act="use" data-id="${p.id}">Enjoy</button>`:""}<button class="key more" data-act="edit-prize" data-id="${p.id}" title="Edit">Edit</button><button class="key more" data-act="del-prize" data-id="${p.id}" title="Remove">✕</button></div></div>`;
+}
 function shop(){
-  const bal=S.summary.balance;
+  const bal=S.summary.balance,n=S.next_prize;
   if(!S.prizes.some(p=>p.id===selPrize))selPrize=S.prizes[0]?.id??null;
-  const cards=S.prizes.map((p,i)=>{const out=p.stock!==null&&p.stock<=0,gap=p.cost-bal;
-    const label=out?"SOLD OUT":gap<=0?"READY TO BUY":`${gap} OFF`;
-    return `<div class="prize ${TONES[i%3]} ${p.id===selPrize?"sel":""}" data-act="select" data-id="${p.id}" tabindex="0">
-    ${artHtml(p.icon)}<div class="name">${p.saving?"★ ":""}${esc(p.name)}</div><div>◆ ${p.cost} points${p.stock===null?"":` · ${p.stock} left`}</div>
-    <div class="row tone">${bar(Math.min(bal,p.cost),p.cost)}<b>${label}</b></div>
-    <div class="ft">${plural(p.comments,"comment")}${p.ready?` · ${p.ready} ready to enjoy`:""}</div>
-    <div class="acts">${out?"":`<button class="key" data-act="buy" data-id="${p.id}">[$] Buy</button>`}${p.ready?`<button class="key" data-act="use" data-id="${p.id}">[u] Enjoy</button>`:""}<button class="key" data-act="save" data-id="${p.id}" title="Save up for this">${p.saving?"[★]":"[*]"}</button><button class="key" data-act="edit-prize" data-id="${p.id}" title="Edit">[e]</button><button class="key" data-act="del-prize" data-id="${p.id}" title="Remove">[x]</button></div></div>`}).join("");
+  const sold=p=>p.stock!==null&&p.stock<=0;
+  const ready=S.prizes.filter(p=>!sold(p)&&p.cost<=bal),near=S.prizes.filter(p=>!sold(p)&&p.cost>bal&&bal>=p.cost*.5),later=S.prizes.filter(p=>!sold(p)&&p.cost>bal&&bal<p.cost*.5),gone=S.prizes.filter(sold);
+  const group=(title,hint,list,tone)=>list.length?`<div class="sec">${title} <small>${hint}</small></div><div class="cards">${list.map(p=>prizeCard(p,tone,bal)).join("")}</div>`:"";
+  const banner=n?`<div class="banner">${artHtml(n.icon)}<div class="info"><p class="eb">${n.saving?"You are saving for":"Next reward"}</p><h2>${esc(n.name)}</h2><div class="bar"><i style="width:${pct(bal,n.cost)}%"></i></div><div class="eta">${esc(etaText(n,bal))}</div></div><div style="text-align:right"><div class="big">${bal}<span style="font-size:16px"> / ${n.cost}</span></div>${bal>=n.cost?`<div class="btnrow" style="justify-content:flex-end"><button class="key big" data-act="buy" data-id="${n.id}">Buy it now</button></div>`:""}</div></div>`:
+    `<div class="banner"><div class="info"><p class="eb">Rewards</p><h2>${S.prizes.length?"Every prize is unlocked.":"Your shop is empty."}</h2><div>${S.prizes.length?"Treat yourself.":"Add a prize to give your points a purpose."}</div></div></div>`;
   const p=S.prizes.find(x=>x.id===selPrize);let det='<p>No prizes yet.<br>Press n to add one.</p>';
   if(p){const gap=p.cost-bal;
     det=`<p class="eb gold">Details</p><h3>${esc(p.name)}</h3><div>◆ ${p.cost} · ${p.stock===null?"unlimited stock":p.stock+" in stock"}</div><p>${esc(p.description||"No description yet.")}</p>
-    <p class="gold">${gap<=0?"You can afford this.":`You are ${gap} points off.`}${p.saving?"<br>★ You are saving up for this.":""}</p>
+    <p class="gold">${gap<=0?"You can afford this.":esc(etaText(p,bal))}${p.saving?"<br>★ You are saving up for this.":""}</p>
     <hr><p class="eb">Comments</p>${p.comment_list.map(c=>`<div class="cm">${esc(c.created_at.slice(0,10))}  ${esc(c.body)}</div>`).join("")||"<div>None yet.</div>"}
-    <div style="margin-top:12px"><button class="key" data-act="comment" data-id="${p.id}">[~] Add comment</button></div>`;}
+    <div style="margin-top:12px"><button class="key" data-act="comment" data-id="${p.id}">Add comment</button></div>`;}
   const inv=S.purchases;
-  return `<div class="pagebar"><b>◆ ${bal} points to spend</b><span class="sp"></span><button class="key big" data-act="new-prize">+ New prize</button></div>
-  <div class="shop"><div><div class="cards">${cards||'<div class="empty">No prizes yet.</div>'}</div>
-  <p class="eb" style="margin:26px 0 8px">Your rewards</p>${inv.length?`<table><tr><th>Prize</th><th>Cost</th><th>Bought</th><th>State</th></tr>${inv.map(x=>`<tr><td>${esc(x.prize_name)}</td><td>${x.cost}</td><td>${x.purchased_on}</td><td>${x.used_on?`<span class="muted">enjoyed ${x.used_on}</span>`:`<b>ready</b> <button class="key" data-act="use-purchase" data-id="${x.id}">[u] Enjoy</button>`}</td></tr>`).join("")}</table>`:'<div class="empty">Nothing yet. Buy a prize.</div>'}</div>
+  return `<div class="pagebar"><b>◆ ${bal} points to spend</b><span class="sp"></span><button class="key big" data-act="new-prize">+ New prize</button></div>${banner}
+  <div class="shop"><div>${group("Ready to buy",`${ready.length} you can afford now`,ready,"yellow")}${group("Almost there","over halfway",near,"sky")}${group("Later","keep earning",later,"khaki")}${group("Sold out","",gone,"khaki")}${S.prizes.length?"":'<div class="empty">No prizes yet.</div>'}
+  <div class="sec">Your rewards <small>${inv.filter(x=>!x.used_on).length} waiting</small></div>${inv.length?`<div class="rewards">${inv.map(x=>`<div class="rw ${x.used_on?"used":""}"><div><b>${esc(x.prize_name)}</b><br><small class="muted">${x.used_on?"enjoyed "+x.used_on:"bought "+x.purchased_on}</small></div>${x.used_on?"":`<button class="key" data-act="use-purchase" data-id="${x.id}">Enjoy</button>`}</div>`).join("")}</div>`:'<div class="empty">Nothing yet. Buy a prize above.</div>'}</div>
   <div class="detail">${det}</div></div>`;
 }
 function notes(){

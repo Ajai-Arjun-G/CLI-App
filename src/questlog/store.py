@@ -225,6 +225,25 @@ class Store:
             found.append(self._bonus(day, f"streak:{streak}:{day}", STREAK_BONUSES[streak], f"{streak}-day streak"))
         return [b for b in found if b]
 
+    def pace(self, today: date, days: int = 14) -> float:
+        """Average points earned per day over the last `days` days."""
+        start = (today - timedelta(days=days - 1)).isoformat()
+        total = self.conn.execute(
+            "SELECT COALESCE(SUM(delta), 0) FROM ledger WHERE delta > 0 AND day BETWEEN ? AND ?",
+            (start, today.isoformat()),
+        ).fetchone()[0]
+        return total / days
+
+    def eta_days(self, cost: int, today: date) -> int | None:
+        """Days until the balance covers `cost` at the recent pace (0 = now, None = no pace yet)."""
+        gap = cost - self.balance()
+        if gap <= 0:
+            return 0
+        pace = self.pace(today)
+        if pace <= 0:
+            return None
+        return max(1, -(-gap // int(max(1, pace))))
+
     def lifetime_points(self) -> int:
         return self.conn.execute("SELECT COALESCE(SUM(delta), 0) FROM ledger WHERE delta > 0").fetchone()[0]
 
@@ -410,6 +429,7 @@ class Store:
             "balance": self.balance(),
             "streak": self.streak(today),
             "level": self.level(),
+            "pace": round(self.pace(today), 1),
             "done": sum(t["done"] for t in tasks),
             "total": len(tasks),
         }

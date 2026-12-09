@@ -71,6 +71,7 @@ class QuestLogApp(App):
     #horizon-boards { height: 1fr; }
 
     #shop-scroll { width: 1fr; }
+    #shop-banner { height: auto; background: $ql-hero; color: $ql-hero-fg; padding: 1 2; margin-bottom: 1; }
     #shop-grid { height: auto; grid-gutter: 0 1; }
     #shop-detail { width: 42; margin-left: 2; height: 1fr; background: $ql-detail; color: $ql-detail-fg; border: solid $ql-detail; padding: 1 2; }
     #detail-info { height: auto; }

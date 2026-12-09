@@ -183,3 +183,12 @@ def test_achievements_unlock(store):
     assert not store.achievements(TODAY)[0]["unlocked"]
     store.complete(task, TODAY)
     assert store.achievements(TODAY)[0]["unlocked"]
+
+
+def test_pace_and_eta(store):
+    assert store.eta_days(50, TODAY) is None
+    task = store.add_task("A", 70)
+    store.complete(task, TODAY)
+    assert store.pace(TODAY) == 5.0  # 70 points over 14 days
+    assert store.eta_days(60, TODAY) == 0
+    assert store.eta_days(100, TODAY) == 6  # gap 30 at 5/day

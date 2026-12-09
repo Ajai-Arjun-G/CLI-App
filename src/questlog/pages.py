@@ -64,7 +64,7 @@ class HomePage(VerticalScroll):
             with Vertical(id="tile-streak", classes="tile"):
                 yield Static(_eyebrow("Streak"), classes="eb")
                 yield Static(id="streak-figure")
-                yield Static("keep it going")
+                yield Static(id="streak-dots")
             with Vertical(id="tile-week", classes="tile"):
                 yield Static(id="week-eyebrow", classes="eb")
                 yield Static(id="week-chart")
@@ -117,9 +117,17 @@ class HomePage(VerticalScroll):
         streak = store.streak(today)
         self.query_one("#streak-figure", Static).update(big(str(streak), "  day" if streak == 1 else "  days"))
 
+        monday = today - timedelta(days=today.weekday())
+        dots = Text()
+        for day, pts in store.points_by_day(monday, monday + timedelta(days=6)):
+            dots.append("●" if pts else "○", style="bold" if day == today.isoformat() else "")
+            dots.append(" ")
+        dots.append("\nM T W T F S S")
+        self.query_one("#streak-dots", Static).update(Text.assemble("keep it going\n", dots))
+
         self._week(store, today, c)
         self._goals(store, c)
-        self._reward(store, c)
+        self._reward(store, c, today)
 
     def _week(self, store: Store, today: date, c: dict) -> None:
         chart = self.query_one("#week-chart", Static)
@@ -165,7 +173,12 @@ class HomePage(VerticalScroll):
             text.append("\n")
         widget.update(text)
 
-    def _reward(self, store: Store, c: dict) -> None:
+    @staticmethod
+    def _eta(store: Store, prize, today: date) -> str:
+        days = store.eta_days(prize["cost"], today)
+        return f"\n~{_plural(days, 'day')} at your pace" if days else ""
+
+    def _reward(self, store: Store, c: dict, today: date) -> None:
         widget = self.query_one("#reward-info", Static)
         width = max(10, widget.size.width or 22)
         nxt = store.next_prize()
@@ -180,6 +193,7 @@ class HomePage(VerticalScroll):
                 f"{nxt['cost']} pts\n\n",
                 bar(balance, nxt["cost"], width, c["ql-red"], c["ql-track"]),
                 (f"\n{nxt['cost'] - balance} more to go", "bold"),
+                self._eta(store, nxt, today),
             )
         )
 
@@ -278,6 +292,7 @@ class ShopPage(Horizontal):
 
     def compose(self) -> ComposeResult:
         with VerticalScroll(id="shop-scroll"):
+            yield Static(id="shop-banner")
             yield ItemGrid(id="shop-grid", min_column_width=28)
         with Vertical(id="shop-detail"):
             yield Static(id="detail-info")
@@ -295,7 +310,10 @@ class ShopPage(Horizontal):
         for index, p in enumerate(prizes):
             sold_out = p["stock"] is not None and p["stock"] <= 0
             stock = "" if p["stock"] is None else f" · {p['stock']} left"
-            label = "SOLD OUT" if sold_out else "READY TO BUY" if balance >= p["cost"] else f"{p['cost'] - balance} OFF"
+            eta = store.eta_days(p["cost"], today)
+            off = f"{p['cost'] - balance} OFF" + (f" · ~{eta}d" if eta else "")
+            label = "SOLD OUT" if sold_out else "READY TO BUY" if balance >= p["cost"] else off
+            tone = "khaki" if sold_out else "yellow" if balance >= p["cost"] else "sky" if balance * 2 >= p["cost"] else "khaki"
             ready = ready_counts.get(p["id"], 0)
             actions = [] if sold_out else [("[$]", "buy", "Buy (b)")]
             if ready:
@@ -309,7 +327,7 @@ class ShopPage(Horizontal):
                         meta=f"◆ {p['cost']} points{stock}",
                         art=p["icon"],
                         progress=(min(balance, p["cost"]), p["cost"], label),
-                        tone=SHOP_TONES[index % len(SHOP_TONES)],
+                        tone=tone,
                         footer=f"{_plural(p['comments'], 'comment')}"
                         + (f" · {ready_counts[p['id']]} ready to enjoy" if ready_counts.get(p["id"]) else ""),
                         primary="" if sold_out else "buy",
@@ -318,6 +336,7 @@ class ShopPage(Horizontal):
                     "shop",
                 )
             )
+        self._banner(store, today, palette(self))
         grid.remove_children()
         grid.mount(*cards)
         ids = {p["id"] for p in prizes}
@@ -326,6 +345,27 @@ class ShopPage(Horizontal):
         self._detail(palette(self))
         if keep is not None:
             self.call_after_refresh(self._refocus, keep)
+
+    def _banner(self, store: Store, today: date, c: dict) -> None:
+        nxt = store.next_prize()
+        banner = self.query_one("#shop-banner", Static)
+        if nxt is None:
+            banner.update(Text.assemble(_eyebrow("Rewards", c["ql-eyebrow"]), "\n", ("Every prize is unlocked. Treat yourself.", "bold")))
+            return
+        balance = store.balance()
+        gap = nxt["cost"] - balance
+        days = store.eta_days(nxt["cost"], today)
+        when = "You can buy it now." if gap <= 0 else f"{gap} to go" + (f" · about {_plural(days, 'day')} at your pace" if days else "")
+        banner.update(
+            Text.assemble(
+                _eyebrow("Saving for" if nxt["saving"] else "Next reward", c["ql-eyebrow"]),
+                "\n",
+                (f"{nxt['name']}  ", "bold"),
+                f"{balance}/{nxt['cost']}  ",
+                bar(balance, nxt["cost"], 24, c["ql-yellow"], c["ql-track"]),
+                f"\n{when}",
+            )
+        )
 
     def _refocus(self, prize_id: int) -> None:
         for card in self.query(Card):
