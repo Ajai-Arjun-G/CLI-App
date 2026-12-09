@@ -17,7 +17,7 @@ async def test_complete_and_buy_flow():
         assert store.balance() > 0
         await pilot.press("5")
         table = app.query_one("#shop-table", DataTable)
-        assert table.row_count == 3
+        assert table.row_count == 6
         await pilot.press("n")
         await pilot.pause()
         await pilot.press("escape")

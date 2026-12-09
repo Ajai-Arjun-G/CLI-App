@@ -60,6 +60,16 @@ MIGRATIONS = [
     CREATE INDEX idx_ledger_day ON ledger(day);
     CREATE INDEX idx_completions_on ON completions(completed_on);
     """,
+    """
+    ALTER TABLE prizes ADD COLUMN icon TEXT NOT NULL DEFAULT '🎁';
+    ALTER TABLE prizes ADD COLUMN category TEXT NOT NULL DEFAULT 'Treat';
+    ALTER TABLE prizes ADD COLUMN description TEXT NOT NULL DEFAULT '';
+    ALTER TABLE prizes ADD COLUMN active INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE prizes ADD COLUMN saving INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE purchases ADD COLUMN used_on TEXT;
+    ALTER TABLE ledger ADD COLUMN bonus_key TEXT;
+    CREATE UNIQUE INDEX idx_ledger_bonus_key ON ledger(bonus_key) WHERE bonus_key IS NOT NULL;
+    """,
 ]
 
 

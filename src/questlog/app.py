@@ -19,7 +19,7 @@ from textual.widgets import (
 from textual_plotext import PlotextPlot
 
 from questlog.forms import ConfirmScreen, Field, FormScreen
-from questlog.store import QuestError, Store
+from questlog.store import CATEGORIES, QuestError, Store
 
 PERIODS = {"week": 7, "month": 30}
 
@@ -45,12 +45,20 @@ class QuestLogApp(App):
     #report-top Select { width: 24; }
     #report-summary { padding: 0 2; height: auto; }
     PlotextPlot { height: 16; margin: 1 2; }
+    #shop-head { padding: 1 2; background: $boost; }
+    #shop-detail { padding: 1 2; height: auto; border: round $primary; margin: 1 2; }
+    #shop-table { height: 12; }
+    #inventory { height: 8; }
+    #achievements { padding: 1 2; }
     """
     BINDINGS = [
         ("n", "new", "New"),
         ("c", "complete", "Complete"),
         ("b", "buy", "Buy"),
-        ("x", "delete_task", "Delete task"),
+        ("x", "delete", "Delete"),
+        ("s", "save_for", "Save for"),
+        ("u", "use", "Use reward"),
+        ("e", "edit_prize", "Edit prize"),
         ("1", "tab('dashboard')", "Dashboard"),
         ("2", "tab('tasks')", "Tasks"),
         ("3", "tab('goals')", "Goals"),
@@ -78,6 +86,8 @@ class QuestLogApp(App):
                     yield Sparkline([], id="spark")
                     yield Label("Goal progress", classes="heading")
                     yield Static(id="goalbars")
+                    yield Label("Achievements", classes="heading")
+                    yield Static(id="achievements")
             with TabPane("Tasks", id="tasks"):
                 yield DataTable(id="tasks-table", cursor_type="row", zebra_stripes=True)
             with TabPane("Goals", id="goals"):
@@ -85,9 +95,12 @@ class QuestLogApp(App):
             with TabPane("Notes", id="notes"):
                 yield DataTable(id="notes-table", cursor_type="row", zebra_stripes=True)
             with TabPane("Shop", id="shop"):
-                yield DataTable(id="shop-table", cursor_type="row", zebra_stripes=True)
-                yield Label("Purchase history", classes="heading", id="history-title")
-                yield DataTable(id="history", cursor_type="row")
+                with VerticalScroll():
+                    yield Static(id="shop-head")
+                    yield DataTable(id="shop-table", cursor_type="row", zebra_stripes=True)
+                    yield Static(id="shop-detail")
+                    yield Label("Your rewards (u to enjoy one)", classes="heading", id="history-title")
+                    yield DataTable(id="history", cursor_type="row")
             with TabPane("Reports", id="reports"):
                 with VerticalScroll():
                     with Horizontal(id="report-top"):
@@ -107,8 +120,8 @@ class QuestLogApp(App):
         self.query_one("#tasks-table", DataTable).add_columns("Done", "Task", "Goal", "Pts", "Repeat", "Due")
         self.query_one("#goals-table", DataTable).add_columns("Goal", "Progress", "Target", "Status")
         self.query_one("#notes-table", DataTable).add_columns("When", "About", "Note")
-        self.query_one("#shop-table", DataTable).add_columns("Prize", "Cost", "Stock", "Status")
-        self.query_one("#history", DataTable).add_columns("Date", "Prize", "Cost")
+        self.query_one("#shop-table", DataTable).add_columns("", "Prize", "Type", "Cost", "Stock", "Progress", "Status")
+        self.query_one("#history", DataTable).add_columns("", "Prize", "Cost", "Bought", "State")
         self.refresh_all()
 
     # Refresh
@@ -140,11 +153,22 @@ class QuestLogApp(App):
         streak = self.store.streak(today)
         tasks = self.store.tasks(today)
         done = sum(t["done"] for t in tasks)
-        self.sub_title = f"{balance} pts  |  streak {streak} d"
+        lv = self.store.level()
+        self.sub_title = f"Lv {lv['level']} {lv['title']}  |  {balance} pts  |  streak {streak} d"
+        saving = self.store.saving_for()
+        goal_line = ""
+        if saving:
+            goal_line = f"\n[b]Saving for:[/b] {saving['icon']} {saving['name']}  {bar(min(balance, saving['cost']), saving['cost'], 20)}  {balance}/{saving['cost']}"
         self.query_one("#summary", Static).update(
-            f"[b]Balance:[/b] {balance} pts    [b]Streak:[/b] {streak} day(s)    "
-            f"[b]Tasks done:[/b] {done}/{len(tasks)}\n[dim]{bar(done, len(tasks), 40)}[/dim]"
+            f"[b]Level {lv['level']} {lv['title']}[/b]  {bar(lv['into'], lv['span'], 30)}  {lv['next'] - lv['xp']} XP to next\n"
+            f"[b]Balance:[/b] [yellow]{balance} pts[/yellow]    [b]Streak:[/b] {streak} day(s)    "
+            f"[b]Tasks done:[/b] {done}/{len(tasks)}\n[dim]{bar(done, len(tasks), 40)}[/dim]{goal_line}"
         )
+        ach = Text()
+        for a in self.store.achievements(today):
+            ach.append(("🏆 " if a["unlocked"] else "🔒 ") + f"{a['name']:<16}", style="" if a["unlocked"] else "dim")
+            ach.append(f" {a['desc']}\n", style="dim")
+        self.query_one("#achievements", Static).update(ach)
         series = self.store.points_by_day(today - timedelta(days=13), today)
         self.query_one("#spark", Sparkline).data = [float(v) for _, v in series]
         lines = Text()
@@ -186,18 +210,46 @@ class QuestLogApp(App):
 
     def refresh_shop(self) -> None:
         balance = self.store.balance()
+        self.query_one("#shop-head", Static).update(
+            f"[b]Your points:[/b] [yellow]{balance}[/yellow]    "
+            "[dim]enter buy · s save up for · e edit · x remove · n new prize[/dim]"
+        )
         rows = []
         for p in self.store.prizes():
-            if p["stock"] is not None and p["stock"] <= 0:
-                status = "sold out"
+            out = p["stock"] is not None and p["stock"] <= 0
+            if out:
+                status = Text("sold out", style="red")
             elif balance >= p["cost"]:
-                status = "can buy"
+                status = Text("can buy", style="bold green")
             else:
-                status = f"need {p['cost'] - balance} more"
-            rows.append((str(p["id"]), (p["name"], p["cost"], "∞" if p["stock"] is None else p["stock"], status)))
+                status = Text(f"need {p['cost'] - balance} more", style="dim")
+            name = ("★ " if p["saving"] else "") + p["name"]
+            rows.append((
+                str(p["id"]),
+                (p["icon"], name, p["category"], Text(str(p["cost"]), style="yellow"),
+                 "∞" if p["stock"] is None else p["stock"], bar(min(balance, p["cost"]), p["cost"], 10), status),
+            ))
         self._fill(self.query_one("#shop-table", DataTable), rows)
-        history = [(str(p["id"]), (p["purchased_on"], p["prize_name"], p["cost"])) for p in self.store.purchases()]
+        self._shop_detail()
+        history = []
+        for p in self.store.purchases():
+            state = Text("enjoyed", style="dim") if p["used_on"] else Text("ready", style="bold green")
+            history.append((str(p["id"]), (p["icon"], p["prize_name"], p["cost"], p["purchased_on"], state)))
         self._fill(self.query_one("#history", DataTable), history)
+
+    def _shop_detail(self) -> None:
+        prize_id = self._selected("#shop-table")
+        prize = next((p for p in self.store.prizes() if p["id"] == prize_id), None)
+        detail = self.query_one("#shop-detail", Static)
+        if prize is None:
+            detail.update("No prizes yet. Press n to add one.")
+            return
+        saving = "  [yellow]★ saving up for this[/yellow]" if prize["saving"] else ""
+        detail.update(f"[b]{prize['icon']} {prize['name']}[/b]  [dim]{prize['category']}[/dim]{saving}\n{prize['description'] or '[dim]No description.[/dim]'}")
+
+    def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted) -> None:
+        if event.data_table.id == "shop-table":
+            self._shop_detail()
 
     def refresh_reports(self) -> None:
         period = self.query_one("#period", Select).value
@@ -245,16 +297,33 @@ class QuestLogApp(App):
         if task_id is None:
             return
         try:
-            points = self.store.complete_task(task_id, self.today)
+            result = self.store.complete(task_id, self.today)
         except QuestError as err:
             self.notify(str(err), severity="warning")
             return
-        self.notify(f"+{points} points", title="Task completed")
+        self.notify(f"+{result['points']} points", title="Task completed")
+        for bonus in result["bonuses"]:
+            self.notify(f"+{bonus['points']}  {bonus['reason']}", title="Bonus!")
+        if result["level_up"]:
+            self.notify(f"You reached level {result['level_up']}: {result['title']}", title="Level up!")
         self.refresh_all()
 
-    def action_delete_task(self) -> None:
+    def action_delete(self) -> None:
+        tab = self.query_one(TabbedContent).active
+        if tab == "shop":
+            prize_id = self._selected("#shop-table")
+            if prize_id is None:
+                return
+
+            def gone(confirmed: bool | None) -> None:
+                if confirmed:
+                    self.store.delete_prize(prize_id)
+                    self.refresh_all()
+
+            self.push_screen(ConfirmScreen("Remove this prize from the shop?"), gone)
+            return
         task_id = self._selected("#tasks-table")
-        if task_id is None or self.query_one(TabbedContent).active != "tasks":
+        if task_id is None or tab != "tasks":
             return
 
         def after(confirmed: bool | None) -> None:
@@ -263,6 +332,52 @@ class QuestLogApp(App):
                 self.refresh_all()
 
         self.push_screen(ConfirmScreen("Delete this task?"), after)
+
+    def _on_shop(self) -> bool:
+        return self.query_one(TabbedContent).active == "shop"
+
+    def action_save_for(self) -> None:
+        prize_id = self._selected("#shop-table")
+        if prize_id is None or not self._on_shop():
+            return
+        current = self.store.saving_for()
+        self.store.set_saving(None if current and current["id"] == prize_id else prize_id)
+        self.refresh_all()
+
+    def action_use(self) -> None:
+        purchase_id = self._selected("#history")
+        if purchase_id is None or not self._on_shop():
+            return
+        self._submit(lambda: self.notify(f"Enjoy your {self.store.use_purchase(purchase_id, self.today)}!"))
+
+    def action_edit_prize(self) -> None:
+        prize_id = self._selected("#shop-table")
+        if prize_id is None or not self._on_shop():
+            return
+        p = next(p for p in self.store.prizes() if p["id"] == prize_id)
+        fields = self._prize_fields(p)
+
+        def after(v: dict | None) -> None:
+            if v:
+                self._submit(
+                    lambda: self.store.update_prize(
+                        prize_id, name=v["name"], icon=v["icon"] or "🎁", category=v["category"] or "Treat",
+                        cost=self._int(v["cost"], "Cost"), stock=self._int(v["stock"], "Stock", allow_empty=True),
+                        description=v["description"],
+                    )
+                )
+
+        self.push_screen(FormScreen("Edit prize", fields), after)
+
+    def _prize_fields(self, p=None) -> list[Field]:
+        return [
+            Field("name", "Prize", p["name"] if p else ""),
+            Field("icon", "Icon (emoji)", p["icon"] if p else "🎁"),
+            Field("category", "Category", p["category"] if p else "Treat", options=[(c, c) for c in CATEGORIES]),
+            Field("cost", "Cost (points)", str(p["cost"]) if p else "50"),
+            Field("stock", "Stock (blank = unlimited)", "" if not p or p["stock"] is None else str(p["stock"])),
+            Field("description", "Description", p["description"] if p else ""),
+        ]
 
     def action_buy(self) -> None:
         prize_id = self._selected("#shop-table")
@@ -350,17 +465,16 @@ class QuestLogApp(App):
         self.push_screen(FormScreen("New goal", fields), after)
 
     def new_prize(self) -> None:
-        fields = [Field("name", "Prize"), Field("cost", "Cost (points)", "50"), Field("stock", "Stock (blank = unlimited)")]
-
         def after(v: dict | None) -> None:
             if v:
                 self._submit(
                     lambda: self.store.add_prize(
-                        v["name"], self._int(v["cost"], "Cost"), self._int(v["stock"], "Stock", allow_empty=True)
+                        v["name"], self._int(v["cost"], "Cost"), self._int(v["stock"], "Stock", allow_empty=True),
+                        v["icon"], v["category"] or "Treat", v["description"],
                     )
                 )
 
-        self.push_screen(FormScreen("New prize", fields), after)
+        self.push_screen(FormScreen("New prize", self._prize_fields()), after)
 
     def new_note(self) -> None:
         goals = [(g["title"], g["id"]) for g in self.store.goals()]
