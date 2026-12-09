@@ -155,6 +155,8 @@ class CardData:
     art: str | None = None
     progress: tuple[int, int, str] | None = None
     footer: str = ""
+    price: str = ""
+    cta: str = ""
     done: bool = False
     tone: str = ""
     primary: str = ""
@@ -198,6 +200,9 @@ class Card(Vertical, can_focus=True):
     Card.-khaki { background: $ql-khaki; }
     Card .art { color: $ql-ink; margin-bottom: 1; width: 1fr; content-align: center middle; }
     Card .title { text-style: bold; }
+    Card .price { text-style: bold; }
+    Card .cta { height: 1; margin-top: 1; background: $ql-key; color: $ql-key-fg; text-style: bold; content-align: center middle; }
+    Card:focus .cta { background: $ql-red; color: $ql-ink; }
     Card .meta, Card .footer { color: $ql-muted; }
     Card.-yellow .meta, Card.-yellow .footer, Card.-sky .meta, Card.-sky .footer, Card.-khaki .meta, Card.-khaki .footer { color: $ql-ink; }
     Card .body { margin-top: 1; }
@@ -231,6 +236,8 @@ class Card(Vertical, can_focus=True):
         if d.art:
             yield Static(art(d.art, c["ql-ink"]), classes="art")
         yield Static(Text(d.title), classes="title")
+        if d.price:
+            yield Static(Text(d.price), classes="price")
         if d.meta:
             yield Static(Text(d.meta), classes="meta")
         if d.progress:
@@ -241,6 +248,8 @@ class Card(Vertical, can_focus=True):
             yield Static(Text(d.body), classes="body")
         if d.footer:
             yield Static(Text(d.footer), classes="footer")
+        if d.cta:
+            yield Static(Text(d.cta), classes="cta")
         with Horizontal(classes="actions"):
             for label, action, tip in d.actions:
                 yield ActionIcon(label, action, tip)
@@ -281,6 +290,54 @@ class Card(Vertical, can_focus=True):
                 best, best_score = other, score
         if best is not None:
             best.focus()
+
+
+class RowButton(Static, can_focus=True):
+    """One focusable line (a tickable task, a reward to enjoy). Enter, space or a click triggers its action."""
+
+    DEFAULT_CSS = """
+    RowButton { height: 1; }
+    RowButton:focus { background: $ql-key; color: $ql-key-fg; text-style: bold; }
+    RowButton.-done { text-style: strike; opacity: 60%; }
+    """
+    BINDINGS = [
+        Binding("up", "nav(-1)", show=False),
+        Binding("down", "nav(1)", show=False),
+        Binding("enter", "trigger", show=False),
+        Binding("space", "trigger", show=False),
+    ]
+
+    def __init__(self, row_id: int, left: str, right: str, board: str, action: str, mark: str = "[ ]", done: bool = False) -> None:
+        super().__init__(classes="-done" if done else "")
+        self.data = CardData(id=row_id)
+        self.board = board
+        self.action = action
+        self.action_names = {action} if not done else set()
+        self.left, self.right, self.mark = left, right, ("[x]" if done else mark)
+        self.can_focus = not done
+
+    def render(self) -> Text:
+        width = self.size.width or 30
+        gap = max(1, width - len(self.mark) - len(self.left) - len(self.right) - 2)
+        return Text(f"{self.mark} {self.left}{' ' * gap}{self.right}", no_wrap=True, overflow="ellipsis")
+
+    def on_click(self, event) -> None:
+        event.stop()
+        self.trigger()
+
+    def trigger(self) -> None:
+        if self.action_names:
+            self.post_message(CardAction(self.data.id, self.action, self.board))
+
+    def action_trigger(self) -> None:
+        self.trigger()
+
+    def action_nav(self, step: int) -> None:
+        rows = [r for r in (self.parent.children if self.parent else []) if isinstance(r, RowButton) and r.can_focus]
+        if self in rows:
+            index = rows.index(self) + step
+            if 0 <= index < len(rows):
+                rows[index].focus()
 
 
 class KanbanColumn(Vertical):

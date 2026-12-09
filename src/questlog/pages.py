@@ -9,8 +9,9 @@ from textual.app import ComposeResult
 from textual.containers import Grid, Horizontal, ItemGrid, Vertical, VerticalScroll
 from textual.widgets import ContentSwitcher, Static
 
+from questlog.art import art
 from questlog.store import Store
-from questlog.widgets import Card, CardData, CardHighlighted, KanbanBoard, Segmented, bar, palette
+from questlog.widgets import Card, CardData, CardHighlighted, KanbanBoard, RowButton, Segmented, bar, palette
 
 TASK_STAGES = [("todo", "To do"), ("doing", "In progress"), ("done", "Done")]
 GOAL_HORIZONS = [("long", "Long term"), ("month", "Monthly"), ("week", "Weekly")]
@@ -51,34 +52,57 @@ def _eyebrow(text: str, style: str = "") -> Text:
 class HomePage(VerticalScroll):
     def compose(self) -> ComposeResult:
         with Grid(id="bento"):
-            with Horizontal(id="hero", classes="tile"):
-                with Vertical(id="hero-left"):
-                    yield Static(id="hero-eyebrow")
-                    yield Static(id="hero-head")
-                    yield Static(id="hero-level")
-                yield Static(id="hero-panel")
-            with Vertical(id="tile-today", classes="tile"):
-                yield Static(_eyebrow("Today"), classes="eb")
-                yield Static(id="today-figure")
-                yield Static("tasks done")
+            with Vertical(id="hero", classes="tile"):
+                yield Static(id="hero-eyebrow")
+                yield Static(id="hero-head")
+                yield Static(id="hero-level")
+                with Vertical(id="hero-panel"):
+                    yield Static(id="upnext-title")
+                    yield Vertical(id="upnext")
+            with Vertical(id="tile-points", classes="tile"):
+                yield Static(_eyebrow("Points"), classes="eb")
+                yield Static(id="points-figure")
+                yield Static(id="points-sub")
             with Vertical(id="tile-streak", classes="tile"):
                 yield Static(_eyebrow("Streak"), classes="eb")
                 yield Static(id="streak-figure")
                 yield Static(id="streak-dots")
+            with Horizontal(id="tile-saving", classes="tile"):
+                yield Static(id="saving-art")
+                yield Static(id="saving-info")
             with Vertical(id="tile-week", classes="tile"):
                 yield Static(id="week-eyebrow", classes="eb")
                 yield Static(id="week-chart")
             with Vertical(id="tile-goals", classes="tile"):
                 yield Static(_eyebrow("Goals"), classes="eb")
                 yield Static(id="goals-summary")
-            with Vertical(id="tile-reward", classes="tile"):
-                yield Static(id="reward-eyebrow", classes="eb")
-                yield Static(id="reward-info")
-                yield Static(id="reward-strip")
+            with Vertical(id="tile-pack", classes="tile"):
+                yield Static(_eyebrow("Ready to enjoy"), classes="eb")
+                yield Vertical(id="pack-list")
 
     def on_resize(self) -> None:
         if getattr(self, "_last", None):
-            self.call_after_refresh(self.update_from, *self._last)
+            self.call_after_refresh(self._draw_sized, *self._last)
+
+    def _draw_sized(self, store: Store, today: date) -> None:
+        c = palette(self)
+        self._week(store, today, c)
+        self._goals(store, c)
+
+    def _rows(self, container_id: str, rows: list[RowButton], empty: str) -> None:
+        container = self.query_one(container_id, Vertical)
+        focused = self.app.focused
+        keep = (focused.board, focused.data.id) if isinstance(focused, RowButton) and focused.parent is container else None
+        container.remove_children()
+        container.mount(*(rows or [Static(empty)]))
+        if keep:
+            self.call_after_refresh(self._refocus, container_id, keep)
+
+    def _refocus(self, container_id: str, keep: tuple[str, int]) -> None:
+        for row in self.query_one(container_id).query(RowButton):
+            if (row.board, row.data.id) == keep and row.can_focus:
+                row.focus()
+                return
 
     def update_from(self, store: Store, today: date) -> None:
         self._last = (store, today)
@@ -88,46 +112,73 @@ class HomePage(VerticalScroll):
         left = len(tasks) - done
         hour = datetime.now().hour
         greeting = "Good morning." if hour < 12 else "Good afternoon." if hour < 18 else "Good evening."
+        summary = store.summary(today)
+        lv = summary["level"]
 
         self.query_one("#hero-eyebrow", Static).update(_eyebrow(f"{today:%A, %d %B}", c["ql-eyebrow"]))
-        headline = f"{greeting}\n{_plural(left, 'task')} left." if left else f"{greeting}\nAll clear today."
+        headline = f"{greeting}\n{_plural(left, 'task')} left today." if left else f"{greeting}\nAll clear today."
         self.query_one("#hero-head", Static).update(Text(headline, style="bold"))
-
-        lv = store.level()
         self.query_one("#hero-level", Static).update(
             Text.assemble(
                 _eyebrow(f"Level {lv['level']} · {lv['title']}", c["ql-eyebrow"]),
                 "  ",
-                bar(lv["into"], lv["span"], 8, c["ql-yellow"], c["ql-track"]),
+                bar(lv["into"], lv["span"], 10, c["ql-yellow"], c["ql-track"]),
                 f" {lv['next'] - lv['xp']} XP to go",
             )
         )
+        self.query_one("#upnext-title", Static).update(
+            _eyebrow("Up next · enter ticks a task off" if left else "Today")
+        )
+        pending = [t for t in tasks if t["stage"] != "done"][:5]
+        finished = [t for t in tasks if t["stage"] == "done"][: max(0, 5 - len(pending))]
+        rows = [RowButton(t["id"], t["title"], f"+{t['points']}", "tasks", "complete") for t in pending]
+        rows += [RowButton(t["id"], t["title"], f"+{t['points']}", "tasks", "complete", done=True) for t in finished]
+        self._rows("#upnext", rows, "Nothing planned. Add a task on the Today page." if not tasks else "All clear. Go spend some points.")
 
-        pending = [t for t in tasks if t["stage"] != "done"][:4]
-        table = Table.grid(expand=True)
-        table.add_column(ratio=1, no_wrap=True, overflow="ellipsis")
-        table.add_column(justify="right", no_wrap=True)
-        for t in pending:
-            table.add_row(f"□ {t['title']}", Text(f"+{t['points']}", style="bold"))
-        if not pending:
-            table.add_row("Nothing pending.", "")
-        self.query_one("#hero-panel", Static).update(Group(_eyebrow("Next up"), table))
-
-        self.query_one("#today-figure", Static).update(big(f"{done} / {len(tasks)}"))
+        self.query_one("#points-figure", Static).update(big(str(summary["balance"])))
+        self.query_one("#points-sub", Static).update(f"{summary['pace']} per day lately")
         streak = store.streak(today)
         self.query_one("#streak-figure", Static).update(big(str(streak), "  day" if streak == 1 else "  days"))
-
         monday = today - timedelta(days=today.weekday())
         dots = Text()
         for day, pts in store.points_by_day(monday, monday + timedelta(days=6)):
-            dots.append("●" if pts else "○", style="bold" if day == today.isoformat() else "")
-            dots.append(" ")
-        dots.append("\nM T W T F S S")
-        self.query_one("#streak-dots", Static).update(Text.assemble("keep it going\n", dots))
+            dots.append("● " if pts else "○ ", style="bold" if day == today.isoformat() else "")
+        self.query_one("#streak-dots", Static).update(Text.assemble(dots, "\nM T W T F S S"))
 
+        self._saving(store, today)
         self._week(store, today, c)
         self._goals(store, c)
-        self._reward(store, c, today)
+        pack = [
+            RowButton(p["id"], p["prize_name"], "enjoy", "pack", "use", mark="[·]")
+            for p in store.purchases()
+            if not p["used_on"]
+        ][:5]
+        self._rows("#pack-list", pack, "Nothing waiting.\nRewards you buy show up here.")
+
+    def _saving(self, store: Store, today: date) -> None:
+        c = palette(self)
+        art_widget = self.query_one("#saving-art", Static)
+        info = self.query_one("#saving-info", Static)
+        nxt = store.next_prize()
+        if nxt is None:
+            art_widget.update("")
+            info.update(Text.assemble(_eyebrow("Saving for"), "\n", ("Every prize is unlocked.\nTime to treat yourself." if store.prizes() else "Add a prize in the Shop.")))
+            return
+        balance = store.balance()
+        days = store.eta_days(nxt["cost"], today)
+        gap = nxt["cost"] - balance
+        when = "You can buy it now." if gap <= 0 else f"{gap} to go" + (f" · ~{_plural(days, 'day')}" if days else "")
+        art_widget.update(Text.assemble(art(nxt["icon"], c["ql-ink"]), "  "))
+        width = max(10, (info.size.width or 30) - 2)
+        info.update(
+            Text.assemble(
+                _eyebrow("Saving for" if nxt["saving"] else "Next reward"),
+                "\n",
+                (f"{nxt['name']} · {nxt['cost']} pts\n\n", "bold"),
+                bar(balance, nxt["cost"], min(width, 34), c["ql-red"], c["ql-track"]),
+                (f"\n{when}", "bold"),
+            )
+        )
 
     def _week(self, store: Store, today: date, c: dict) -> None:
         chart = self.query_one("#week-chart", Static)
@@ -136,14 +187,16 @@ class HomePage(VerticalScroll):
         goal = store.daily_goal()
         scale = max(goal, max((v for _, v in series), default=0), 1)
         cell = max(7, (chart.size.width or 49) // 7)
-        levels = max(3, (chart.size.height or 6) - 1)
+        levels = max(3, (chart.size.height or 8) - 2)
         goal_row = max(1, min(levels, round(levels * goal / scale))) if goal else 0
         heights = [max(1, round(levels * v / scale)) if v else 0 for _, v in series]
         lines = []
         for level in range(levels, 0, -1):
             line = Text()
             for (_, v), h in zip(series, heights):
-                if h >= level:
+                if h == level and v:
+                    line.append(str(v).center(cell), style=c["ql-ink"])
+                elif h >= level:
                     style = c["ql-red"] if not goal or v >= goal else c["ql-ink"]
                     line.append(("█" * (cell - 2)).center(cell), style=style)
                 elif level == 1 and not v:
@@ -155,8 +208,9 @@ class HomePage(VerticalScroll):
             lines.append(line)
         labels = Text()
         for i in range(7):
-            labels.append(f"{monday + timedelta(days=i):%a}".upper().center(cell))
-        self.query_one("#week-eyebrow", Static).update(_eyebrow("This week" + ("  ·  goal line ╌╌╌" if goal else "")))
+            day = monday + timedelta(days=i)
+            labels.append(f"{day:%a}".upper().center(cell), style="bold underline" if day == today else "")
+        self.query_one("#week-eyebrow", Static).update(_eyebrow("This week" + ("  ·  ╌╌ daily goal" if goal else "")))
         chart.update(Text("\n").join([*lines, labels]))
 
     def _goals(self, store: Store, c: dict) -> None:
@@ -167,35 +221,12 @@ class HomePage(VerticalScroll):
         for key, label in GOAL_HORIZONS:
             mine = [g for g in goals if g["horizon"] == key]
             done = sum(g["stage"] == "done" for g in mine)
-            text.append(f"{label}  {done}/{len(mine)}\n")
+            text.append(f"{label}  ", style="")
+            text.append(f"{done}/{len(mine)}\n", style="bold")
             if mine:
                 text.append_text(bar(done, len(mine), width, c["ql-red"], c["ql-track"]))
-            text.append("\n")
+            text.append("\n\n")
         widget.update(text)
-
-    @staticmethod
-    def _eta(store: Store, prize, today: date) -> str:
-        days = store.eta_days(prize["cost"], today)
-        return f"\n~{_plural(days, 'day')} at your pace" if days else ""
-
-    def _reward(self, store: Store, c: dict, today: date) -> None:
-        widget = self.query_one("#reward-info", Static)
-        width = max(10, widget.size.width or 22)
-        nxt = store.next_prize()
-        self.query_one("#reward-eyebrow", Static).update(_eyebrow("Saving for" if nxt and nxt["saving"] else "Next reward"))
-        if nxt is None:
-            widget.update(Text("Every prize is unlocked.\nTime to treat yourself." if store.prizes() else "Add a prize in the Shop."))
-            return
-        balance = store.balance()
-        widget.update(
-            Text.assemble(
-                (f"{nxt['name']}\n", "bold"),
-                f"{nxt['cost']} pts\n\n",
-                bar(balance, nxt["cost"], width, c["ql-red"], c["ql-track"]),
-                (f"\n{nxt['cost'] - balance} more to go", "bold"),
-                self._eta(store, nxt, today),
-            )
-        )
 
 
 class TodayPage(Vertical):
@@ -213,6 +244,7 @@ class TodayPage(Vertical):
                 "   ",
                 bar(done, len(tasks), 10, c["ql-red"], c["ql-track"]),
                 (f"   {done}/{len(tasks)} done", "bold"),
+                f"   ·   +{sum(t['points'] for t in tasks if not t['done'])} pts still to earn",
             )
         )
         cards = []
@@ -293,52 +325,90 @@ class ShopPage(Horizontal):
     def compose(self) -> ComposeResult:
         with VerticalScroll(id="shop-scroll"):
             yield Static(id="shop-banner")
-            yield ItemGrid(id="shop-grid", min_column_width=28)
+            yield Vertical(id="shop-groups")
         with Vertical(id="shop-detail"):
             yield Static(id="detail-info")
             yield Static(id="detail-comments")
 
+    def _card(self, p, tone: str, balance: int, today: date, ready: int) -> Card:
+        sold_out = p["stock"] is not None and p["stock"] <= 0
+        can = not sold_out and balance >= p["cost"]
+        eta = self.store.eta_days(p["cost"], today)
+        gap = p["cost"] - balance
+        note = "SOLD OUT" if sold_out else "READY TO BUY" if can else f"{gap} OFF" + (f" · ~{eta}d" if eta else "")
+        if sold_out:
+            cta, primary = "", ""
+        elif can:
+            cta, primary = f"BUY · {p['cost']}", "buy"
+        else:
+            cta, primary = ("★ SAVING" if p["saving"] else "☆ SAVE UP"), "save"
+        actions = []
+        if can:
+            actions.append(("[$]", "buy", "Buy (b)"))
+        if ready:
+            actions.append(("[u]", "use", "Enjoy one (u)"))
+        actions += [
+            ("[*]", "save", "Save up for this (s)"),
+            ("[e]", "edit", "Edit (e)"),
+            ("[~]", "comment", "Comment (a)"),
+            ("[x]", "delete", "Remove (x)"),
+        ]
+        stock = "unlimited" if p["stock"] is None else f"{p['stock']} left"
+        return Card(
+            CardData(
+                id=p["id"],
+                title=("★ " if p["saving"] else "") + p["name"],
+                price=f"◆ {p['cost']}  ·  {stock}",
+                art=p["icon"],
+                progress=(min(balance, p["cost"]), p["cost"], note),
+                tone=tone,
+                footer=_plural(p["comments"], "comment") + (f" · {ready} to enjoy" if ready else ""),
+                cta=cta,
+                primary=primary,
+                actions=actions,
+            ),
+            "shop",
+        )
+
     def update_from(self, store: Store, today: date) -> None:
         self.store = store
         balance = store.balance()
-        grid = self.query_one("#shop-grid", ItemGrid)
         focused = self.app.focused
         keep = focused.data.id if isinstance(focused, Card) and focused.board == "shop" else None
-        cards = []
         prizes = store.prizes()
         ready_counts = store.ready_counts()
-        for index, p in enumerate(prizes):
-            sold_out = p["stock"] is not None and p["stock"] <= 0
-            stock = "" if p["stock"] is None else f" · {p['stock']} left"
-            eta = store.eta_days(p["cost"], today)
-            off = f"{p['cost'] - balance} OFF" + (f" · ~{eta}d" if eta else "")
-            label = "SOLD OUT" if sold_out else "READY TO BUY" if balance >= p["cost"] else off
-            tone = "khaki" if sold_out else "yellow" if balance >= p["cost"] else "sky" if balance * 2 >= p["cost"] else "khaki"
-            ready = ready_counts.get(p["id"], 0)
-            actions = [] if sold_out else [("[$]", "buy", "Buy (b)")]
-            if ready:
-                actions.append(("[u]", "use", "Enjoy one (u)"))
-            actions += [("[*]", "save", "Save up for this (s)"), ("[~]", "comment", "Comment (a)"), ("[x]", "delete", "Remove (x)")]
-            cards.append(
-                Card(
-                    CardData(
-                        id=p["id"],
-                        title=("★ " if p["saving"] else "") + p["name"],
-                        meta=f"◆ {p['cost']} points{stock}",
-                        art=p["icon"],
-                        progress=(min(balance, p["cost"]), p["cost"], label),
-                        tone=tone,
-                        footer=f"{_plural(p['comments'], 'comment')}"
-                        + (f" · {ready_counts[p['id']]} ready to enjoy" if ready_counts.get(p["id"]) else ""),
-                        primary="" if sold_out else "buy",
-                        actions=actions,
-                    ),
-                    "shop",
+
+        def sold(p) -> bool:
+            return p["stock"] is not None and p["stock"] <= 0
+
+        groups = [
+            ("Ready to buy", "yellow", [p for p in prizes if not sold(p) and p["cost"] <= balance]),
+            ("Almost there · over halfway", "sky", [p for p in prizes if not sold(p) and p["cost"] > balance and balance * 2 >= p["cost"]]),
+            ("Later · keep earning", "khaki", [p for p in prizes if not sold(p) and balance * 2 < p["cost"]]),
+            ("Sold out", "khaki", [p for p in prizes if sold(p)]),
+        ]
+        widgets = []
+        for title, tone, mine in groups:
+            if mine:
+                widgets.append(Static(Text.assemble(_eyebrow(title), f"  ({len(mine)})"), classes="sec"))
+                widgets.append(
+                    ItemGrid(*[self._card(p, tone, balance, today, ready_counts.get(p["id"], 0)) for p in mine], min_column_width=26, classes="shop-grid")
                 )
-            )
+        if not prizes:
+            widgets.append(Static("No prizes yet. Press n to add one.", classes="sec"))
+        widgets.append(Static(Text.assemble(_eyebrow("Your rewards"), f"  ({sum(ready_counts.values())} waiting)"), classes="sec"))
+        rewards = []
+        for pch in store.purchases():
+            if pch["used_on"]:
+                rewards.append(RowButton(pch["id"], pch["prize_name"], f"enjoyed {pch['used_on']}", "pack", "use", done=True))
+            else:
+                rewards.append(RowButton(pch["id"], pch["prize_name"], f"bought {pch['purchased_on']} · enjoy", "pack", "use", mark="[·]"))
+        widgets.append(Vertical(*(rewards or [Static("Nothing yet. Buy a prize above.")]), classes="shop-rewards"))
+
         self._banner(store, today, palette(self))
-        grid.remove_children()
-        grid.mount(*cards)
+        groups_box = self.query_one("#shop-groups", Vertical)
+        groups_box.remove_children()
+        groups_box.mount(*widgets)
         ids = {p["id"] for p in prizes}
         if self.selected not in ids:
             self.selected = prizes[0]["id"] if prizes else None
@@ -349,15 +419,17 @@ class ShopPage(Horizontal):
     def _banner(self, store: Store, today: date, c: dict) -> None:
         nxt = store.next_prize()
         banner = self.query_one("#shop-banner", Static)
-        if nxt is None:
-            banner.update(Text.assemble(_eyebrow("Rewards", c["ql-eyebrow"]), "\n", ("Every prize is unlocked. Treat yourself.", "bold")))
-            return
         balance = store.balance()
+        head = Text.assemble(("◆ ", "bold"), (f"{balance} points to spend\n\n", "bold"))
+        if nxt is None:
+            banner.update(Text.assemble(head, _eyebrow("Rewards", c["ql-eyebrow"]), "\n", ("Every prize is unlocked. Treat yourself.", "bold")))
+            return
         gap = nxt["cost"] - balance
         days = store.eta_days(nxt["cost"], today)
         when = "You can buy it now." if gap <= 0 else f"{gap} to go" + (f" · about {_plural(days, 'day')} at your pace" if days else "")
         banner.update(
             Text.assemble(
+                head,
                 _eyebrow("Saving for" if nxt["saving"] else "Next reward", c["ql-eyebrow"]),
                 "\n",
                 (f"{nxt['name']}  ", "bold"),

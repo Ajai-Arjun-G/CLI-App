@@ -14,7 +14,7 @@ from questlog.forms import ConfirmScreen, Field, FormScreen
 from questlog.pages import GOAL_HORIZONS, GoalsPage, HomePage, ShopPage, TodayPage
 from questlog.store import QuestError, Store
 from questlog.themes import DEFAULT, LABELS, THEMES
-from questlog.widgets import Card, CardAction, Hud, KeyBar, Segmented
+from questlog.widgets import Card, CardAction, Hud, KeyBar, RowButton, Segmented
 
 PAGES = [
     ("home", "Home"),
@@ -26,10 +26,10 @@ PAGES = [
 ]
 PERIODS = {"week": 7, "month": 30}
 FOOTER_KEYS = {
-    "home": [("1-6", "Pages"), ("t", "Theme"), ("q", "Quit")],
+    "home": [("↑↓", "Pick"), ("enter", "Tick off"), ("1-6", "Pages"), ("t", "Theme"), ("q", "Quit")],
     "today": [("n", "New"), ("s", "Start"), ("c", "Complete"), ("a", "Note"), ("x", "Delete")],
     "goals": [("n", "New"), ("←↑↓→", "Move")],
-    "shop": [("←↑↓→", "Browse"), ("b", "Buy"), ("s", "Save up"), ("u", "Enjoy"), ("a", "Comment"), ("n", "New prize")],
+    "shop": [("←↑↓→", "Browse"), ("b", "Buy"), ("enter", "Buy / save"), ("s", "Star"), ("u", "Enjoy"), ("e", "Edit"), ("x", "Remove"), ("n", "New")],
     "notes": [("n", "New")],
     "reports": [("1-6", "Pages")],
 }
@@ -53,26 +53,33 @@ class QuestLogApp(App):
 
     .tile { border: solid $ql-line; padding: 0 1; height: 1fr; }
     .eb { height: 1; }
-    #bento { grid-size: 4; grid-columns: 1fr; grid-rows: 1fr 1fr; grid-gutter: 1 2; height: 1fr; }
-    #hero { column-span: 2; background: $ql-hero; color: $ql-hero-fg; padding: 0 2; }
-    #hero-left { width: 1fr; height: 100%; }
-    #hero-head { margin-top: 1; }
-    #hero-panel { width: 1fr; margin-left: 2; background: $ql-panel; color: $ql-panel-fg; padding: 1 2; height: 100%; }
-    #tile-today { background: $ql-today; color: $ql-today-fg; }
+    #bento { grid-size: 4; grid-columns: 1fr; grid-rows: 12 12 14; grid-gutter: 1 2; height: auto; }
+    #hero { column-span: 2; row-span: 2; background: $ql-hero; color: $ql-hero-fg; padding: 1 2; height: 100%; }
+    #hero-head { margin-top: 1; height: auto; }
+    #hero-level { margin-top: 1; height: auto; }
+    #hero-panel { background: $ql-panel; color: $ql-panel-fg; padding: 1 2; height: 1fr; margin-top: 1; }
+    #upnext-title { height: 1; margin-bottom: 1; }
+    #upnext { height: auto; }
+    #tile-points { background: $ql-today; color: $ql-today-fg; }
     #tile-streak { background: $ql-streak; color: $ql-streak-fg; }
+    #tile-saving { column-span: 2; background: $ql-reward; color: $ql-reward-fg; padding: 1 2; }
+    #saving-art { width: auto; height: auto; margin-top: 1; }
+    #saving-info { width: 1fr; height: auto; }
     #tile-week { column-span: 2; }
-    #tile-reward { column-span: 2; background: $ql-reward; color: $ql-reward-fg; }
-    #reward-info { height: auto; }
-    #reward-strip { height: 1fr; margin-top: 1; background: $ql-reward; hatch: right $ql-hatch 45%; }
     #week-chart { height: 1fr; }
-
+    #tile-pack { background: $ql-card; }
+    #pack-list { height: auto; }
+    #points-sub { margin-top: 0; }
     #today-head { height: 1; margin-bottom: 1; }
     GoalsPage > Segmented { margin-bottom: 1; }
     #horizon-boards { height: 1fr; }
 
     #shop-scroll { width: 1fr; }
-    #shop-banner { height: auto; background: $ql-hero; color: $ql-hero-fg; padding: 1 2; margin-bottom: 1; }
-    #shop-grid { height: auto; grid-gutter: 0 1; }
+    #shop-banner { height: auto; background: $ql-hero; color: $ql-hero-fg; padding: 1 2; margin-bottom: 0; }
+    .shop-grid { height: auto; grid-gutter: 0 1; }
+    #shop-groups { height: auto; }
+    .shop-rewards { height: auto; }
+    .sec { height: auto; margin: 1 0; }
     #shop-detail { width: 42; margin-left: 2; height: 1fr; background: $ql-detail; color: $ql-detail-fg; border: solid $ql-detail; padding: 1 2; }
     #detail-info { height: auto; }
     #detail-comments { height: auto; margin-top: 1; }
@@ -93,6 +100,7 @@ class QuestLogApp(App):
         Binding("a", "card_note", "Note"),
         Binding("x", "card('delete')", "Delete"),
         Binding("b", "card('buy')", "Buy", show=False),
+        Binding("e", "card('edit')", "Edit", show=False),
         Binding("comma", "card('left')", "Back", show=False),
         Binding("full_stop", "card('right')", "Forward", show=False),
         Binding("t", "cycle_theme", "Theme"),
@@ -154,6 +162,7 @@ class QuestLogApp(App):
         self.query_one("#notes-table", DataTable).add_columns("When", "About", "Note")
         self.refresh_all()
         self._show_keys("home")
+        self.set_timer(0.3, lambda: self._focus_first("home"))
 
     def _show_keys(self, page: str) -> None:
         self.query_one(KeyBar).show(FOOTER_KEYS[page])
@@ -230,8 +239,8 @@ class QuestLogApp(App):
         self.action_tab(pages[(pages.index(self.page) + delta) % len(pages)])
 
     def _focus_first(self, page: str) -> None:
-        for card in self.query_one(f"#{page}").query(Card):
-            if card.region.area:
+        for card in self.query_one(f"#{page}").query("Card, RowButton"):
+            if card.region.area and card.can_focus:
                 card.focus()
                 return
 
@@ -257,7 +266,7 @@ class QuestLogApp(App):
     # Card actions
     def action_card(self, name: str) -> None:
         card = self.focused
-        if isinstance(card, Card) and name in card.action_names:
+        if isinstance(card, (Card, RowButton)) and name in card.action_names:
             self._handle(card.board, card.data.id, name)
 
     def action_card_s(self) -> None:
@@ -316,8 +325,13 @@ class QuestLogApp(App):
                 self.new_note(goal_id=card_id)
             elif action == "delete":
                 self._confirm("Delete this goal?", lambda: store.delete_goal(card_id))
+        elif board == "pack":
+            self._run(lambda: self.notify(f"Enjoy your {store.use_purchase(card_id, today)}!", title="Reward"))
         elif board == "shop":
             prize = next(p for p in store.prizes() if p["id"] == card_id)
+            if action == "edit":
+                self.edit_prize(prize)
+                return
             if action == "buy":
                 self._confirm(
                     f"Buy {prize['name']} for {prize['cost']} pts?",
@@ -399,18 +413,30 @@ class QuestLogApp(App):
             lambda v: self.store.add_goal(v["title"], v["description"], self._date(v["target"]), v["horizon"], self._int(v["reward"], "Reward")),
         )
 
-    def new_prize(self) -> None:
-        fields = [
-            Field("name", "Prize"),
-            Field("cost", "Cost (points)", "50"),
-            Field("description", "Description"),
-            Field("icon", "Picture", "gift", options=ICON_CHOICES),
-            Field("stock", "Stock (blank = unlimited)"),
+    def _prize_fields(self, p=None) -> list[Field]:
+        return [
+            Field("name", "Prize", p["name"] if p else ""),
+            Field("cost", "Cost (points)", str(p["cost"]) if p else "50"),
+            Field("description", "Description", p["description"] if p else ""),
+            Field("icon", "Picture", p["icon"] if p else "gift", options=ICON_CHOICES),
+            Field("stock", "Stock (blank = unlimited)", "" if not p or p["stock"] is None else str(p["stock"])),
         ]
+
+    def new_prize(self) -> None:
         self._form(
             "New prize",
-            fields,
+            self._prize_fields(),
             lambda v: self.store.add_prize(v["name"], self._int(v["cost"], "Cost"), self._int(v["stock"], "Stock", True), v["description"], v["icon"]),
+        )
+
+    def edit_prize(self, prize) -> None:
+        self._form(
+            "Edit prize",
+            self._prize_fields(prize),
+            lambda v: self.store.update_prize(
+                prize["id"], name=v["name"], cost=self._int(v["cost"], "Cost"),
+                stock=self._int(v["stock"], "Stock", True), description=v["description"], icon=v["icon"],
+            ),
         )
 
     def new_comment(self, prize_id: int) -> None:

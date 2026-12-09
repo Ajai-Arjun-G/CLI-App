@@ -80,3 +80,41 @@ async def test_save_up_and_hud_level(store):
         await pilot.pause()
         assert store.saving_for()["id"] == prize_id
         assert "LV 1" in str(app.query_one("#hud-level").render())
+
+
+async def test_tick_task_from_home_and_enjoy_reward(store):
+    from datetime import date
+
+    app = QuestLogApp(store)
+    async with app.run_test(size=(130, 44)) as pilot:
+        await pilot.pause(0.5)
+        assert getattr(app.focused, "board", None) == "tasks"
+        await pilot.press("enter")
+        await pilot.pause()
+        assert store.balance() > 0
+    big = store.add_task("Big", 500)
+    store.complete(big, date.today())
+    prize = store.prizes()[0]["id"]
+    store.buy_prize(prize, date.today())
+    app = QuestLogApp(store)
+    async with app.run_test(size=(130, 44)) as pilot:
+        await pilot.press("4")
+        await pilot.pause()
+        assert store.ready_counts() == {prize: 1}
+        await pilot.press("u")
+        await pilot.pause()
+        assert store.ready_counts() == {}
+
+
+async def test_edit_prize_form(store):
+    app = QuestLogApp(store)
+    async with app.run_test(size=(130, 44)) as pilot:
+        await pilot.press("4")
+        await pilot.pause()
+        prize_id = app.focused.data.id
+        await pilot.press("e")
+        await pilot.pause()
+        app.screen.query_one("#name").value = "Renamed"
+        await pilot.press("enter")
+        await pilot.pause()
+        assert next(p for p in store.prizes() if p["id"] == prize_id)["name"] == "Renamed"
