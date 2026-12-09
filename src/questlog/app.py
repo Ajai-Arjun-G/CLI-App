@@ -29,7 +29,7 @@ FOOTER_KEYS = {
     "home": [("1-6", "Pages"), ("t", "Theme"), ("q", "Quit")],
     "today": [("n", "New"), ("s", "Start"), ("c", "Complete"), ("a", "Note"), ("x", "Delete")],
     "goals": [("n", "New"), ("←↑↓→", "Move")],
-    "shop": [("←↑↓→", "Browse"), ("b", "Buy"), ("a", "Comment"), ("n", "New prize")],
+    "shop": [("←↑↓→", "Browse"), ("b", "Buy"), ("s", "Save up"), ("u", "Enjoy"), ("a", "Comment"), ("n", "New prize")],
     "notes": [("n", "New")],
     "reports": [("1-6", "Pages")],
 }
@@ -80,12 +80,15 @@ class QuestLogApp(App):
     #report-top Label { padding: 1 2 0 0; color: $ql-muted; }
     #report-top Select { width: 24; }
     #report-summary { height: auto; color: $ql-ink; }
+    #achievements { height: auto; margin-top: 1; }
+    #hero-level { height: auto; margin-top: 1; }
     PlotextPlot { height: 16; margin-top: 1; }
     """
     BINDINGS = [
         Binding("n", "new", "New"),
         Binding("c", "card('complete')", "Complete"),
-        Binding("s", "card('start')", "Start"),
+        Binding("s", "card_s", "Start"),
+        Binding("u", "card('use')", "Enjoy", show=False),
         Binding("a", "card_note", "Note"),
         Binding("x", "card('delete')", "Delete"),
         Binding("b", "card('buy')", "Buy", show=False),
@@ -141,6 +144,7 @@ class QuestLogApp(App):
                             id="period",
                         )
                     yield Static(id="report-summary")
+                    yield Static(id="achievements")
                     yield PlotextPlot(id="points-plot")
                     yield PlotextPlot(id="balance-plot")
         yield KeyBar()
@@ -189,6 +193,11 @@ class QuestLogApp(App):
                 goals,
             )
         )
+        ach = Text.assemble(("ACHIEVEMENTS\n", "bold"))
+        for a in self.store.achievements(end):
+            ach.append(("◆ " if a["unlocked"] else "◇ ") + f"{a['name']:<16}", style="bold" if a["unlocked"] else c["ql-muted"])
+            ach.append(f" {a['desc']}\n", style=c["ql-muted"])
+        self.query_one("#achievements", Static).update(ach)
         self._chart("#points-plot", "Points earned per day", self.store.points_by_day(start, end), bars=True, c=c)
         self._chart("#balance-plot", "Point balance", self.store.balance_by_day(start, end), bars=False, c=c)
 
@@ -250,6 +259,11 @@ class QuestLogApp(App):
         if isinstance(card, Card) and name in card.action_names:
             self._handle(card.board, card.data.id, name)
 
+    def action_card_s(self) -> None:
+        card = self.focused
+        if isinstance(card, Card):
+            self.action_card("save" if card.board == "shop" else "start")
+
     def action_card_note(self) -> None:
         card = self.focused
         if isinstance(card, Card):
@@ -281,7 +295,7 @@ class QuestLogApp(App):
             elif action == "back":
                 self._run(lambda: store.set_doing(card_id, False, today))
             elif action == "complete":
-                self._run(lambda: self.notify(f"+{store.complete_task(card_id, today)} points", title="Task completed"))
+                self._run(lambda: self._reward(store.complete(card_id, today)))
             elif action == "note":
                 self.new_note(task_id=card_id)
             elif action == "delete":
@@ -308,10 +322,22 @@ class QuestLogApp(App):
                     f"Buy {prize['name']} for {prize['cost']} pts?",
                     lambda: self.notify(f"Enjoy your {store.buy_prize(card_id, today)}!", title="Purchased"),
                 )
+            elif action == "save":
+                current = store.saving_for()
+                self._run(lambda: store.set_saving(None if current and current["id"] == card_id else card_id))
+            elif action == "use":
+                self._run(lambda: self.notify(f"Enjoy your {store.use_prize(card_id, today)}!", title="Reward"))
             elif action == "comment":
                 self.new_comment(card_id)
             elif action == "delete":
                 self._confirm(f"Remove {prize['name']} from the shop?", lambda: store.delete_prize(card_id))
+
+    def _reward(self, result: dict) -> None:
+        self.notify(f"+{result['points']} points", title="Task completed")
+        for bonus in result["bonuses"]:
+            self.notify(f"+{bonus['points']}  {bonus['reason']}", title="Bonus!")
+        if result["level_up"]:
+            self.notify(f"You reached level {result['level_up']}: {result['title']}", title="Level up!")
 
     # Forms
     def _int(self, text: str, label: str, allow_empty: bool = False) -> int | None:

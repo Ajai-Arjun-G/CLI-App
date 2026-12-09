@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuestLog</title>
+<style>
+:root{--red:#EC2227;--yellow:#FDC25C;--navy:#213640;--sky:#CFE1EF;--khaki:#B3AC94}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Cascadia Mono",Consolas,ui-monospace,Menlo,monospace;min-height:100vh;padding-bottom:70px}
+button,input,select,textarea{font:inherit;color:inherit}
+.hud{display:flex;flex-wrap:wrap;gap:8px;padding:16px 24px 0}
+.chip{padding:0 10px;font-weight:700;text-transform:uppercase;white-space:nowrap;display:inline-flex;align-items:center;gap:8px;line-height:24px}
+.chip.c1{background:var(--chip1);color:var(--chip1-fg)}.chip.c2{background:var(--chip2);color:var(--chip2-fg)}.chip.c3{background:var(--chip3);color:var(--chip3-fg)}
+.meter{display:inline-block;width:56px;height:10px;background:var(--chip-track)}.meter i{display:block;height:100%;background:var(--yellow)}
+.chip.btn{cursor:pointer;border:0;margin-left:auto}
+nav{display:flex;justify-content:center;margin:16px 24px 0}
+nav .seg{display:flex;background:var(--nav);color:var(--nav-fg);max-width:100%;overflow-x:auto}
+nav button{background:none;border:0;border-bottom:3px solid transparent;padding:8px 26px 6px;cursor:pointer;color:inherit}
+nav button.on{background:var(--nav-on);color:var(--nav-on-fg);font-weight:700;border-bottom-color:var(--red)}
+main{padding:22px 24px}
+.eb{font-weight:700;text-transform:uppercase;margin:0}
+.muted{color:var(--muted)}
+.bar{height:14px;background:var(--track);flex:1;min-width:40px}.bar i{display:block;height:100%;background:var(--red)}
+.tone .bar i{background:var(--ink)}
+.panel .eb{color:var(--panel-fg)}
+.row{display:flex;align-items:center;gap:10px}
+
+/* bento */
+.bento{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;grid-auto-rows:minmax(250px,auto)}
+.tile{position:relative;padding:20px 22px;min-width:0}
+.tile::before{content:"";position:absolute;inset:6px;border:1px solid var(--line);pointer-events:none}
+.tile.plain{background:var(--bg)}
+.hero{grid-column:span 2;background:var(--hero);color:var(--hero-fg);display:flex;gap:22px;padding:22px 28px}
+.hero .left{flex:1;min-width:0}.hero h2{font-size:18px;margin:18px 0 0}
+.hero .eb{color:var(--eyebrow)}
+.hero .lvl{margin-top:18px}
+.hero .lvl .bar{background:var(--track);max-width:140px;display:inline-block;vertical-align:middle;height:12px}.hero .lvl .bar i{background:var(--yellow)}
+.panel{flex:1;background:var(--panel);color:var(--panel-fg);padding:16px 18px;min-width:0}
+.panel .r{display:flex;justify-content:space-between;gap:8px;white-space:nowrap}
+.panel .r span:first-child{overflow:hidden;text-overflow:ellipsis}
+.today{background:var(--today);color:var(--today-fg)}.streak{background:var(--streak);color:var(--streak-fg)}
+.reward{background:var(--reward);color:var(--reward-fg)}
+pre.fig{margin:6px 0 4px;font:inherit;font-weight:700;line-height:1;font-size:19px;letter-spacing:-1px;white-space:pre}
+.hatch{height:70px;margin-top:14px;background:repeating-linear-gradient(135deg,transparent 0 7px,var(--hatch) 7px 8px)}
+.week .chart{display:flex;align-items:flex-end;gap:10px;height:170px;margin-top:10px;position:relative}
+.week .col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;position:relative}
+.week .col i{display:block;width:70%;min-height:4px;background:var(--ink)}.week .col i.hit{background:var(--red)}
+.week .col small{margin-top:6px}
+.goalline{position:absolute;left:0;right:0;border-top:2px dashed var(--ink);opacity:.6}
+.week .x{display:flex;gap:10px}.week .x small{flex:1;text-align:center}
+
+/* boards */
+.board{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;align-items:start}
+.kcol{min-width:0;min-height:340px;border-left:8px solid var(--c)}
+.kcol .head{background:var(--c);padding:2px 10px;font-weight:700;text-transform:uppercase;display:flex;justify-content:space-between}
+.kcol.done .head{background:repeating-linear-gradient(135deg,var(--c) 0 7px,var(--hatch) 7px 8px);}
+.kcol .head span:first-child{background:var(--c);padding-right:8px}
+.kbody{background:var(--t);padding:14px;display:flex;flex-direction:column;gap:14px;min-height:300px}
+.kcard{background:var(--card);padding:8px 12px}
+.kcard:hover,.kcard:focus-within{border-left:6px solid var(--red);padding-left:8px}
+.kcard .t{font-weight:700}.kcard.done .t{text-decoration:line-through}
+.kcard .m{color:var(--muted);font-size:13px}.kcard .b{margin-top:6px}
+.kcard .acts{display:none;gap:8px;margin-top:8px;flex-wrap:wrap}
+.kcard:hover .acts,.kcard:focus-within .acts{display:flex}
+.key{background:var(--key);color:var(--key-fg);border:0;padding:1px 9px;font-weight:700;cursor:pointer}
+.key:hover{background:var(--red);color:var(--ink)}.key:disabled{opacity:.4;cursor:not-allowed}
+.key.big{padding:5px 16px}
+.pagebar{display:flex;align-items:center;gap:14px;margin-bottom:16px;flex-wrap:wrap}
+.pagebar .sp{flex:1}
+.seg2{display:flex;background:var(--nav);color:var(--nav-fg)}
+.seg2 button{background:none;border:0;padding:3px 20px;cursor:pointer;color:inherit;border-bottom:3px solid transparent}
+.seg2 button.on{background:var(--nav-on);color:var(--nav-on-fg);font-weight:700;border-bottom-color:var(--red)}
+
+/* shop */
+.shop{display:grid;grid-template-columns:1fr 360px;gap:22px;align-items:start}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px}
+.prize{position:relative;padding:18px 20px;background:var(--bg);cursor:pointer;display:flex;flex-direction:column;gap:8px;min-width:0;outline:none}
+.prize::before{content:"";position:absolute;inset:6px;border:1px solid var(--line);pointer-events:none}
+.prize.yellow{background:var(--yellow)}.prize.sky{background:var(--sky)}.prize.khaki{background:var(--khaki)}
+.prize.sel::before{inset:5px;border:3px solid var(--red)}
+.prize pre{margin:0 auto 6px;font:inherit;line-height:1.1;text-align:left;min-height:84px}
+.prize .name{font-weight:700}.prize .acts{display:none;gap:6px;flex-wrap:wrap;margin-top:4px}.prize.sel .acts,.prize:hover .acts,.prize:focus .acts{display:flex}
+.prize .ft{font-size:13px}
+.detail{background:var(--detail);color:var(--detail-fg);padding:22px 24px;position:sticky;top:12px}
+.detail h3{margin:4px 0}.detail .gold{color:var(--yellow);font-weight:700}
+.detail .eb{color:var(--detail-fg)}.detail hr{border:0;border-top:1px solid color-mix(in srgb,var(--detail-fg) 30%,transparent);margin:16px 0}
+.detail .cm{margin:6px 0}
+.detail .key{background:var(--detail-fg);color:var(--detail)}
+table{width:100%;border-collapse:collapse;background:var(--card)}
+th{background:var(--nav);color:var(--nav-fg);text-align:left;padding:5px 12px}
+td{padding:6px 12px;border-bottom:1px solid var(--track)}
+.stats{display:flex;gap:28px;flex-wrap:wrap;margin-bottom:14px}.stats b{font-size:22px}
+svg{width:100%;height:auto;max-height:200px;display:block}
+.cardbox{background:var(--card);padding:14px;margin-bottom:18px;position:relative}
+.ach{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.ach div{padding:8px 12px;background:var(--card)}.ach .off{opacity:.45}
+.empty{color:var(--muted);padding:6px 2px}
+
+.keys{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:12px 24px;display:flex;gap:18px;flex-wrap:wrap}
+.keys span b{background:var(--key);color:var(--key-fg);padding:0 7px;margin-right:6px}
+#toasts{position:fixed;right:18px;bottom:64px;display:flex;flex-direction:column;gap:8px;z-index:30}
+.toast{background:var(--navy);color:#EDE8DC;padding:10px 14px;max-width:340px;border-left:6px solid var(--yellow)}
+.toast.err{border-color:var(--red)}
+dialog{background:var(--bg);color:var(--ink);border:1px solid var(--line);outline:6px solid var(--bg);padding:20px 24px;width:min(460px,92vw)}
+dialog::backdrop{background:#000a}
+dialog h3{margin:0 0 6px;text-transform:uppercase;font-size:15px}
+label{display:block;margin-top:10px;font-size:12px;text-transform:uppercase;color:var(--muted)}
+input,select,textarea{width:100%;background:var(--card);border:1px solid var(--line);padding:6px 8px;margin-top:3px;border-radius:0}
+input:focus,select:focus{outline:2px solid var(--red)}
+.actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+@media(max-width:900px){.bento{grid-template-columns:repeat(2,1fr)}.hero{grid-column:span 2;flex-direction:column}.board,.shop{grid-template-columns:1fr}.detail{position:static}}
+@media(max-width:560px){.bento{grid-template-columns:1fr}.hero,.week{grid-column:auto}nav button{padding:8px 12px}}
+</style>
+</head>
+<body>
+<div class="hud" id="hud"></div>
+<nav><div class="seg" id="nav"></div></nav>
+<main id="view"></main>
+<div class="keys" id="keys"></div>
+<div id="toasts"></div>
+<dialog id="dlg"><form method="dialog" id="form"></form></dialog>
+<script>
+const TABS=[["home","Home"],["today","Today"],["goals","Goals"],["shop","Shop"],["notes","Notes"],["reports","Reports"]];
+const HORIZONS=[["long","Long term"],["month","Monthly"],["week","Weekly"]];
+const STAGES=[["todo","To do"],["doing","In progress"],["done","Done"]];
+const KEYS={home:[["1-6","Pages"],["t","Theme"]],today:[["n","New task"],["t","Theme"]],goals:[["n","New goal"],["t","Theme"]],shop:[["n","New prize"],["t","Theme"]],notes:[["n","New note"],["t","Theme"]],reports:[["t","Theme"]]};
+const TONES=["yellow","sky","khaki"];
+const GL={"0":["███","█ █","█ █","█ █","███"],"1":[" █ ","██ "," █ "," █ ","███"],"2":["███","  █","███","█  ","███"],"3":["███","  █","███","  █","███"],"4":["█ █","█ █","███","  █","  █"],"5":["███","█  ","███","  █","███"],"6":["███","█  ","███","█ █","███"],"7":["███","  █","  █","  █","  █"],"8":["███","█ █","███","█ █","███"],"9":["███","█ █","███","  █","███"],"/":["  █","  █"," █ ","█  ","█  "]," ":["  ","  ","  ","  ","  "]};
+let S=null,tab=location.hash.slice(1)||"home",days=7,horizon="long",selPrize=null;
+if(!TABS.some(t=>t[0]===tab))tab="home";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pct=(a,b)=>b?Math.max(0,Math.min(100,Math.round(100*a/b))):0;
+const bar=(a,b)=>`<div class="bar"><i style="width:${pct(a,b)}%"></i></div>`;
+const plural=(n,w)=>`${n} ${w}${n===1?"":"s"}`;
+const big=(t,unit="")=>{const r=[0,1,2,3,4].map(i=>[...t].map(c=>(GL[c]||GL[" "])[i]).join(" "));r[4]+=unit;return `<pre class="fig">${esc(r.join("\n"))}</pre>`};
+const mix=(f,b,a)=>{const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));const[x,y]=[p(f),p(b)];return"#"+x.map((v,i)=>Math.round(v*a+y[i]*(1-a)).toString(16).padStart(2,"0")).join("")};
+
+async function api(method,path,body={}){
+  const opt={method,headers:{}};
+  if(method!=="GET"){opt.headers["Content-Type"]="application/json";opt.body=JSON.stringify({...body,days});}
+  const r=await fetch(path+(method==="GET"?`?days=${days}`:""),opt);
+  const j=await r.json();
+  if(!r.ok){toast(esc(j.error||"Something went wrong"),"err");return null}
+  S=j.state;render();return j;
+}
+function toast(msg,cls=""){const t=document.createElement("div");t.className="toast "+cls;t.innerHTML=msg;$("#toasts").append(t);setTimeout(()=>t.remove(),4500)}
+
+function applyTheme(){
+  const L=S.looks[S.theme],r=document.documentElement.style;
+  for(const [k,v] of Object.entries(L)){if(typeof v==="string")r.setProperty("--"+k.replace(/_/g,"-"),v)}
+  r.setProperty("--t-todo",mix(L.col_todo,L.bg,.22));r.setProperty("--t-doing",mix(L.col_doing,L.bg,.22));r.setProperty("--t-done",mix(L.col_done,L.bg,.22));
+  r.setProperty("--chip-track",mix(L.chip3_fg,L.chip3,.3));
+}
+function hud(){
+  const s=S.summary,l=s.level,n=S.next_prize;
+  $("#hud").innerHTML=`<span class="chip c1">◆ ${s.balance} points</span>
+  <span class="chip c3">LV ${l.level} ${esc(l.title)} <span class="meter"><i style="width:${pct(l.into,l.span)}%"></i></span></span>
+  <span class="chip c2">▲ ${s.streak} day streak</span>
+  <span class="chip c3">${n?`${n.saving?"★ Saving":"Next"}: ${esc(n.name)} <span class="meter"><i style="width:${pct(s.balance,n.cost)}%"></i></span> ${Math.max(0,n.cost-s.balance)} to go`:"★ Every prize unlocked"}</span>
+  <button class="chip c1 btn" data-act="theme" title="Change theme (t)">Theme: ${esc(S.looks[S.theme].label)}</button>`;
+}
+function render(){
+  applyTheme();hud();
+  $("#nav").innerHTML=TABS.map(([id,n])=>`<button class="${id===tab?"on":""}" data-t="${id}">${n}</button>`).join("");
+  $("#keys").innerHTML=KEYS[tab].map(([k,l])=>`<span><b>${k}</b>${l}</span>`).join("");
+  $("#view").innerHTML=({home,today,goals,shop,notes,reports}[tab])();
+}
+
+// ---------- pages
+function home(){
+  const s=S.summary,l=s.level,pending=S.tasks.filter(t=>t.stage!=="done").slice(0,4),left=s.total-s.done;
+  const hr=new Date().getHours(),greet=hr<12?"Good morning.":hr<18?"Good afternoon.":"Good evening.";
+  const d=new Date(S.today+"T12:00:00"),dateStr=d.toLocaleDateString("en-GB",{weekday:"long",day:"2-digit",month:"long"});
+  const n=S.next_prize,g=S.daily_goal,max=Math.max(g,...S.week.map(x=>x[1]),1);
+  const wk=S.week.map(([dt,v])=>`<div class="col"><i class="${!g||v>=g?"hit":""}" style="height:${v?Math.max(3,100*v/max):2}%" title="${dt}: ${v} pts"></i></div>`).join("");
+  const wl=S.week.map(([dt])=>`<small>${new Date(dt+"T12:00:00").toLocaleDateString("en-GB",{weekday:"short"}).toUpperCase()}</small>`).join("");
+  return `<div class="bento">
+  <div class="tile hero"><div class="left"><p class="eb">${esc(dateStr)}</p><h2>${greet}<br>${left?plural(left,"task")+" left.":"All clear today."}</h2>
+    <div class="lvl"><p class="eb">Level ${l.level} · ${esc(l.title)}</p><div class="bar"><i style="width:${pct(l.into,l.span)}%"></i></div> <span>${l.next-l.xp} XP to go</span></div></div>
+    <div class="panel"><p class="eb">Next up</p>${pending.map(t=>`<div class="r"><span>□ ${esc(t.title)}</span><b>+${t.points}</b></div>`).join("")||"Nothing pending."}</div></div>
+  <div class="tile today"><p class="eb">Today</p>${big(`${s.done} / ${s.total}`)}<div>tasks done</div></div>
+  <div class="tile streak"><p class="eb">Streak</p>${big(String(s.streak),s.streak===1?"  day":"  days")}<div>keep it going</div></div>
+  <div class="tile plain" style="grid-column:span 2"><p class="eb">This week${g?"  ·  goal line - - -":""}</p><div class="week"><div class="chart">${g?`<div class="goalline" style="bottom:${100*g/max}%"></div>`:""}${wk}</div><div class="x">${wl}</div></div></div>
+  <div class="tile plain"><p class="eb">Goals</p>${HORIZONS.map(([k,lbl])=>{const m=S.goals.filter(x=>x.horizon===k),dn=m.filter(x=>x.stage==="done").length;return `<div style="margin-top:8px">${lbl}  ${dn}/${m.length}${m.length?bar(dn,m.length):""}</div>`}).join("")}</div>
+  <div class="tile reward"><p class="eb">${n&&n.saving?"Saving for":"Next reward"}</p>${n?`<div><b>${esc(n.name)}</b><br>${n.cost} pts</div><div class="row" style="margin-top:14px">${bar(s.balance,n.cost)}</div><b>${Math.max(0,n.cost-s.balance)} more to go</b>`:`<div>Every prize is unlocked.<br>Time to treat yourself.</div>`}<div class="hatch"></div></div>
+  </div>`;
+}
+function kcard(t,board){
+  const acts=board==="task"?(t.stage==="todo"?[["[>]","start","Start"],["[v]","complete","Done"],["[~]","note","Note"],["[x]","del","Delete"]]:t.stage==="doing"?[["[<]","back","Back"],["[v]","complete","Done"],["[~]","note","Note"],["[x]","del","Delete"]]:[["[~]","note","Note"]]):
+    [...(t.stage!=="todo"?[["[<]","left","Move back"]]:[]),...(t.stage!=="done"?[["[>]","right","Move forward"]]:[]),["[~]","note","Note"],["[x]","del","Delete"]];
+  const meta=board==="task"?`${esc(t.goal_title||"No goal")}${t.recurrence!=="none"?" · "+t.recurrence:""} · +${t.points} pts${t.due_date?" · due "+t.due_date:""}`:
+    [t.reward&&!t.rewarded?`+${t.reward} pts when finished`:t.rewarded?"reward claimed":"",t.target_date?"due "+t.target_date:""].filter(Boolean).join("  ·  ");
+  return `<div class="kcard ${t.stage==="done"?"done":""}"><div class="t">${esc(t.title)}</div><div class="m">${meta}</div>
+  ${board==="goal"&&t.description?`<div class="b">${esc(t.description)}</div>`:""}${board==="goal"&&t.total?`<div class="row b">${bar(t.done,t.total)}<span>${t.done}/${t.total}</span></div>`:""}
+  <div class="acts">${acts.map(([l,a,tip])=>`<button class="key" data-act="${board}-${a}" data-id="${t.id}" title="${tip}">${l}</button>`).join("")}</div></div>`;
+}
+function boardHtml(items,board){
+  return `<div class="board">${STAGES.map(([st,lbl])=>{const m=items.filter(x=>x.stage===st);
+    return `<div class="kcol ${st}" style="--c:var(--col-${st});--t:var(--t-${st})"><div class="head"><span>${lbl} · ${m.length}</span></div><div class="kbody">${m.map(x=>kcard(x,board)).join("")||'<div class="empty">Nothing here yet.</div>'}</div></div>`}).join("")}</div>`;
+}
+function today(){
+  const s=S.summary,d=new Date(S.today+"T12:00:00").toLocaleDateString("en-GB",{weekday:"long",day:"2-digit",month:"long"});
+  return `<div class="pagebar"><b class="eb">${esc(d)}</b><div class="row" style="width:130px">${bar(s.done,s.total)}</div><b>${s.done}/${s.total} done</b><span class="sp"></span><button class="key big" data-act="new-task">+ New task</button></div>${boardHtml(S.tasks,"task")}`;
+}
+function goals(){
+  return `<div class="pagebar"><div class="seg2">${HORIZONS.map(([k,l])=>`<button class="${k===horizon?"on":""}" data-act="horizon" data-v="${k}">${l}</button>`).join("")}</div><span class="sp"></span><button class="key big" data-act="new-goal">+ New goal</button></div>${boardHtml(S.goals.filter(g=>g.horizon===horizon),"goal")}`;
+}
+function artHtml(n){const L=S.art[n]||S.art.gift,w=Math.max(...L.map(x=>x.length));return `<pre>${esc(L.map(x=>x.padEnd(w)).join("\n"))}</pre>`}
+function shop(){
+  const bal=S.summary.balance;
+  if(!S.prizes.some(p=>p.id===selPrize))selPrize=S.prizes[0]?.id??null;
+  const cards=S.prizes.map((p,i)=>{const out=p.stock!==null&&p.stock<=0,gap=p.cost-bal;
+    const label=out?"SOLD OUT":gap<=0?"READY TO BUY":`${gap} OFF`;
+    return `<div class="prize ${TONES[i%3]} ${p.id===selPrize?"sel":""}" data-act="select" data-id="${p.id}" tabindex="0">
+    ${artHtml(p.icon)}<div class="name">${p.saving?"★ ":""}${esc(p.name)}</div><div>◆ ${p.cost} points${p.stock===null?"":` · ${p.stock} left`}</div>
+    <div class="row tone">${bar(Math.min(bal,p.cost),p.cost)}<b>${label}</b></div>
+    <div class="ft">${plural(p.comments,"comment")}${p.ready?` · ${p.ready} ready to enjoy`:""}</div>
+    <div class="acts">${out?"":`<button class="key" data-act="buy" data-id="${p.id}">[$] Buy</button>`}${p.ready?`<button class="key" data-act="use" data-id="${p.id}">[u] Enjoy</button>`:""}<button class="key" data-act="save" data-id="${p.id}" title="Save up for this">${p.saving?"[★]":"[*]"}</button><button class="key" data-act="edit-prize" data-id="${p.id}" title="Edit">[e]</button><button class="key" data-act="del-prize" data-id="${p.id}" title="Remove">[x]</button></div></div>`}).join("");
+  const p=S.prizes.find(x=>x.id===selPrize);let det='<p>No prizes yet.<br>Press n to add one.</p>';
+  if(p){const gap=p.cost-bal;
+    det=`<p class="eb gold">Details</p><h3>${esc(p.name)}</h3><div>◆ ${p.cost} · ${p.stock===null?"unlimited stock":p.stock+" in stock"}</div><p>${esc(p.description||"No description yet.")}</p>
+    <p class="gold">${gap<=0?"You can afford this.":`You are ${gap} points off.`}${p.saving?"<br>★ You are saving up for this.":""}</p>
+    <hr><p class="eb">Comments</p>${p.comment_list.map(c=>`<div class="cm">${esc(c.created_at.slice(0,10))}  ${esc(c.body)}</div>`).join("")||"<div>None yet.</div>"}
+    <div style="margin-top:12px"><button class="key" data-act="comment" data-id="${p.id}">[~] Add comment</button></div>`;}
+  const inv=S.purchases;
+  return `<div class="pagebar"><b>◆ ${bal} points to spend</b><span class="sp"></span><button class="key big" data-act="new-prize">+ New prize</button></div>
+  <div class="shop"><div><div class="cards">${cards||'<div class="empty">No prizes yet.</div>'}</div>
+  <p class="eb" style="margin:26px 0 8px">Your rewards</p>${inv.length?`<table><tr><th>Prize</th><th>Cost</th><th>Bought</th><th>State</th></tr>${inv.map(x=>`<tr><td>${esc(x.prize_name)}</td><td>${x.cost}</td><td>${x.purchased_on}</td><td>${x.used_on?`<span class="muted">enjoyed ${x.used_on}</span>`:`<b>ready</b> <button class="key" data-act="use-purchase" data-id="${x.id}">[u] Enjoy</button>`}</td></tr>`).join("")}</table>`:'<div class="empty">Nothing yet. Buy a prize.</div>'}</div>
+  <div class="detail">${det}</div></div>`;
+}
+function notes(){
+  return `<div class="pagebar"><span class="sp"></span><button class="key big" data-act="new-note">+ New note</button></div>${S.notes.length?`<table><tr><th>When</th><th>About</th><th>Note</th></tr>${S.notes.map(n=>`<tr><td class="muted">${esc(n.created_at.slice(0,16))}</td><td>${esc(n.task_title||n.goal_title||"-")}</td><td>${esc(n.body)}</td></tr>`).join("")}</table>`:'<div class="empty">No notes yet.</div>'}`;
+}
+function reports(){
+  const r=S.report,W=600,H=140,n=r.points.length,bw=W/n,max=Math.max(1,...r.points.map(x=>x[1]));
+  const bars=r.points.map(([d,v],i)=>`<rect x="${i*bw+1}" y="${H-H*v/max}" width="${Math.max(1,bw-2)}" height="${H*v/max}" fill="var(--red)"><title>${d}: ${v}</title></rect>`).join("");
+  const lo=Math.min(...r.balance.map(x=>x[1])),hi=Math.max(...r.balance.map(x=>x[1])),span=Math.max(1,hi-lo);
+  const line=r.balance.map(([d,v],i)=>`${(i+.5)*bw},${H-4-(H-8)*(v-lo)/span}`).join(" ");
+  return `<div class="pagebar"><div class="seg2"><button class="${days===7?"on":""}" data-act="days" data-v="7">Weekly</button><button class="${days===30?"on":""}" data-act="days" data-v="30">Monthly</button></div></div>
+  <div class="stats"><div class="muted">Earned<br><b>${r.earned}</b></div><div class="muted">Spent<br><b>${r.spent}</b></div><div class="muted">Completed<br><b>${r.completed}</b></div><div class="muted">Avg/day<br><b>${r.avg_per_day}</b></div></div>
+  <div class="cardbox"><p class="eb">Points earned per day</p><svg viewBox="0 0 ${W} ${H}">${bars}</svg></div>
+  <div class="cardbox"><p class="eb">Point balance</p><svg viewBox="0 0 ${W} ${H}"><polyline fill="none" stroke="var(--red)" stroke-width="2.5" points="${line}"/></svg></div>
+  <p class="eb">By goal</p>${r.by_goal.length?`<table>${r.by_goal.map(g=>`<tr><td>${esc(g.goal)}</td><td>${g.points} pts</td><td>${g.tasks} task(s)</td></tr>`).join("")}</table>`:'<div class="empty">No completed tasks in this period.</div>'}
+  <p class="eb" style="margin-top:22px">Achievements</p><div class="ach">${S.achievements.map(a=>`<div class="${a.unlocked?"":"off"}"><b>${a.unlocked?"◆":"◇"} ${esc(a.name)}</b><br><span class="muted">${esc(a.desc)}</span></div>`).join("")}</div>`;
+}
+
+// ---------- forms
+function form(title,fields,onSave,values={},extra){
+  const f=$("#form");
+  f.innerHTML=`<h3>${esc(title)}</h3>${fields.map(x=>`<label>${esc(x.label)}${x.type==="select"?`<select name="${x.k}">${x.opts.map(([v,l])=>`<option value="${esc(v)}" ${String(values[x.k]??x.def??"")===String(v)?"selected":""}>${esc(l)}</option>`).join("")}</select>`:`<input name="${x.k}" type="${x.type||"text"}" value="${esc(values[x.k]??x.def??"")}" ${x.req?"required":""}>`}</label>`).join("")}<div class="actions">${extra?`<button class="key big" type="button" id="extra">${extra[0]}</button>`:""}<button class="key big" type="button" id="cancel">Cancel</button><button class="key big" style="background:var(--red);color:var(--ink)">Save</button></div>`;
+  $("#cancel").onclick=()=>$("#dlg").close();
+  if(extra)$("#extra").onclick=()=>{$("#dlg").close();extra[1]()};
+  f.onsubmit=async e=>{e.preventDefault();const body=Object.fromEntries(new FormData(f));$("#dlg").close();await onSave(body)};
+  $("#dlg").showModal();f.querySelector("input,select").focus();
+}
+const goalOpts=()=>[["","None"],...S.goals.map(g=>[g.id,g.title])];
+const iconOpts=()=>Object.keys(S.art).filter(k=>!["flame","target"].includes(k)).map(k=>[k,k[0].toUpperCase()+k.slice(1)]);
+function prizeForm(title,v,save,extra){
+  form(title,[{k:"name",label:"Prize",req:1},{k:"cost",label:"Cost (points)",type:"number",def:50,req:1},{k:"description",label:"Description"},{k:"icon",label:"Picture",type:"select",opts:iconOpts(),def:"gift"},{k:"stock",label:"Stock (blank = unlimited)",type:"number"}],save,v,extra);
+}
+const forms={
+  "new-task":()=>form("New task",[{k:"title",label:"Task",req:1},{k:"points",label:"Points",type:"number",def:10},{k:"goal_id",label:"Goal",type:"select",opts:goalOpts()},{k:"recurrence",label:"Repeats",type:"select",opts:[["none","Once"],["daily","Daily"],["weekly","Weekly"]]},{k:"due_date",label:"Due date",type:"date"}],b=>api("POST","/api/tasks",b)),
+  "new-goal":()=>form("New goal",[{k:"title",label:"Goal",req:1},{k:"horizon",label:"Board",type:"select",opts:HORIZONS,def:horizon},{k:"reward",label:"Reward points when finished",type:"number",def:50},{k:"description",label:"Description"},{k:"target_date",label:"Target date",type:"date"}],b=>api("POST","/api/goals",b)),
+  "new-note":(pre={})=>form("New note",[{k:"body",label:"Note",req:1},{k:"goal_id",label:"Goal",type:"select",opts:goalOpts()},{k:"task_id",label:"Task",type:"select",opts:[["","None"],...S.tasks.map(t=>[t.id,t.title])]}],b=>api("POST","/api/notes",b),pre),
+  "new-prize":()=>prizeForm("New prize",{},b=>api("POST","/api/prizes",b)),
+};
+async function complete(id){
+  const j=await api("POST",`/api/tasks/${id}/complete`);if(!j)return;
+  const r=j.reward;toast(`+${r.points} points`);r.bonuses.forEach(x=>toast(`Bonus +${x.points}: ${esc(x.reason)}`));
+  if(r.level_up)toast(`Level up! You reached level ${r.level_up}: ${esc(r.title)}`);
+}
+function cycleTheme(){const k=Object.keys(S.looks),n=k[(k.indexOf(S.theme)+1)%k.length];api("POST","/api/settings",{theme:n}).then(()=>toast(esc(S.looks[n].label)))}
+
+// ---------- events
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("[data-act],[data-t]");if(!b)return;
+  if(b.dataset.t){tab=b.dataset.t;location.hash=tab;return render()}
+  const id=+b.dataset.id,a=b.dataset.act;
+  if(forms[a])return forms[a]();
+  if(a==="select"){selPrize=id;return render()}
+  if(a==="theme")return cycleTheme();
+  if(a==="horizon"){horizon=b.dataset.v;return render()}
+  if(a==="days"){days=+b.dataset.v;return api("GET","/api/state")}
+  if(a==="task-complete")return complete(id);
+  if(a==="task-start")return api("POST",`/api/tasks/${id}/start`);
+  if(a==="task-back")return api("POST",`/api/tasks/${id}/back`);
+  if(a==="task-del"){if(confirm("Delete this task?"))api("DELETE",`/api/tasks/${id}`);return}
+  if(a==="task-note")return forms["new-note"]({task_id:id});
+  if(a==="goal-left"||a==="goal-right"){const g=S.goals.find(x=>x.id===id),st=STAGES.map(x=>x[0]);const j=await api("POST",`/api/goals/${id}/move`,{stage:st[Math.max(0,Math.min(2,st.indexOf(g.stage)+(a==="goal-right"?1:-1)))]});if(j&&j.message)toast(esc(j.message));return}
+  if(a==="goal-del"){if(confirm("Delete this goal?"))api("DELETE",`/api/goals/${id}`);return}
+  if(a==="goal-note")return forms["new-note"]({goal_id:id});
+  if(a==="buy"){e.stopPropagation();const p=S.prizes.find(x=>x.id===id);if(confirm(`Buy ${p.name} for ${p.cost} pts?`)){const j=await api("POST",`/api/prizes/${id}/buy`);j&&toast(esc(j.message))}return}
+  if(a==="use"){e.stopPropagation();const j=await api("POST",`/api/prizes/${id}/use`);j&&toast(esc(j.message));return}
+  if(a==="use-purchase"){const p=S.purchases.find(x=>x.id===id);const j=await api("POST",`/api/prizes/${p.prize_id}/use`);j&&toast(esc(j.message));return}
+  if(a==="save"){e.stopPropagation();return api("POST",`/api/prizes/${id}/save`)}
+  if(a==="comment")return form("New comment",[{k:"body",label:"Comment",req:1}],bd=>api("POST",`/api/prizes/${id}/comments`,bd));
+  if(a==="del-prize"){e.stopPropagation();if(confirm("Remove this prize from the shop?"))api("DELETE",`/api/prizes/${id}`);return}
+  if(a==="edit-prize"){e.stopPropagation();const p=S.prizes.find(x=>x.id===id);return prizeForm("Edit prize",p,bd=>api("PUT",`/api/prizes/${id}`,bd))}
+});
+document.addEventListener("keydown",e=>{
+  if(e.target.closest("input,select,textarea,dialog")||e.metaKey||e.ctrlKey||e.altKey)return;
+  const i=+e.key-1;if(TABS[i]){tab=TABS[i][0];location.hash=tab;render()}
+  if(e.key==="t")cycleTheme();
+  if(e.key==="n"){const f={today:"new-task",goals:"new-goal",notes:"new-note",shop:"new-prize"}[tab];if(f){e.preventDefault();forms[f]()}}
+});
+api("GET","/api/state");
+</script>
+</body>
+</html>

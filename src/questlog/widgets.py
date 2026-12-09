@@ -106,12 +106,14 @@ class Hud(Horizontal):
     Hud { height: 1; margin: 1 2 0 2; }
     Hud .chip { width: auto; height: 1; padding: 0 1; margin-right: 1; text-style: bold; }
     Hud #hud-points { background: $ql-chip1; color: $ql-chip1-fg; }
+    Hud #hud-level { background: $ql-chip3; color: $ql-chip3-fg; }
     Hud #hud-streak { background: $ql-chip2; color: $ql-chip2-fg; }
     Hud #hud-next { background: $ql-chip3; color: $ql-chip3-fg; }
     """
 
     def compose(self) -> ComposeResult:
         yield Static(id="hud-points", classes="chip")
+        yield Static(id="hud-level", classes="chip")
         yield Static(id="hud-streak", classes="chip")
         yield Static(id="hud-next", classes="chip")
 
@@ -119,6 +121,13 @@ class Hud(Horizontal):
         c = palette(self)
         balance = store.balance()
         self.query_one("#hud-points", Static).update(f"◆ {balance} POINTS")
+        lv = store.level()
+        self.query_one("#hud-level", Static).update(
+            Text.assemble(
+                f"LV {lv['level']} {lv['title'].upper()}  ",
+                bar(lv["into"], lv["span"], 5, c["ql-yellow"], c["ql-chip-track"]),
+            )
+        )
         self.query_one("#hud-streak", Static).update(f"▲ {store.streak(today)} DAY STREAK")
         nxt = store.next_prize()
         chip = self.query_one("#hud-next", Static)
@@ -128,7 +137,7 @@ class Hud(Horizontal):
         gap = nxt["cost"] - balance
         chip.update(
             Text.assemble(
-                f"NEXT: {nxt['name'].upper()}  ",
+                f"{'★ SAVING' if nxt['saving'] else 'NEXT'}: {nxt['name'].upper()}  ",
                 bar(balance, nxt["cost"], 7, c["ql-yellow"], c["ql-chip-track"]),
                 f"  {gap} TO GO",
             )

@@ -68,3 +68,15 @@ async def test_goal_board_move_and_shop_buy(store):
         await pilot.pause()
         assert store.balance() < before
         assert app.query_one("#pages", ContentSwitcher).current == "shop"
+
+
+async def test_save_up_and_hud_level(store):
+    app = QuestLogApp(store)
+    async with app.run_test(size=(130, 40)) as pilot:
+        await pilot.press("4")
+        await pilot.pause()
+        prize_id = app.focused.data.id
+        await pilot.press("s")
+        await pilot.pause()
+        assert store.saving_for()["id"] == prize_id
+        assert "LV 1" in str(app.query_one("#hud-level").render())

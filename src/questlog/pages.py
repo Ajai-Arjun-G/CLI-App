@@ -55,6 +55,7 @@ class HomePage(VerticalScroll):
                 with Vertical(id="hero-left"):
                     yield Static(id="hero-eyebrow")
                     yield Static(id="hero-head")
+                    yield Static(id="hero-level")
                 yield Static(id="hero-panel")
             with Vertical(id="tile-today", classes="tile"):
                 yield Static(_eyebrow("Today"), classes="eb")
@@ -71,7 +72,7 @@ class HomePage(VerticalScroll):
                 yield Static(_eyebrow("Goals"), classes="eb")
                 yield Static(id="goals-summary")
             with Vertical(id="tile-reward", classes="tile"):
-                yield Static(_eyebrow("Next reward"), classes="eb")
+                yield Static(id="reward-eyebrow", classes="eb")
                 yield Static(id="reward-info")
                 yield Static(id="reward-strip")
 
@@ -91,6 +92,16 @@ class HomePage(VerticalScroll):
         self.query_one("#hero-eyebrow", Static).update(_eyebrow(f"{today:%A, %d %B}", c["ql-eyebrow"]))
         headline = f"{greeting}\n{_plural(left, 'task')} left." if left else f"{greeting}\nAll clear today."
         self.query_one("#hero-head", Static).update(Text(headline, style="bold"))
+
+        lv = store.level()
+        self.query_one("#hero-level", Static).update(
+            Text.assemble(
+                _eyebrow(f"Level {lv['level']} · {lv['title']}", c["ql-eyebrow"]),
+                "  ",
+                bar(lv["into"], lv["span"], 8, c["ql-yellow"], c["ql-track"]),
+                f" {lv['next'] - lv['xp']} XP to go",
+            )
+        )
 
         pending = [t for t in tasks if t["stage"] != "done"][:4]
         table = Table.grid(expand=True)
@@ -158,6 +169,7 @@ class HomePage(VerticalScroll):
         widget = self.query_one("#reward-info", Static)
         width = max(10, widget.size.width or 22)
         nxt = store.next_prize()
+        self.query_one("#reward-eyebrow", Static).update(_eyebrow("Saving for" if nxt and nxt["saving"] else "Next reward"))
         if nxt is None:
             widget.update(Text("Every prize is unlocked.\nTime to treat yourself." if store.prizes() else "Add a prize in the Shop."))
             return
@@ -279,22 +291,27 @@ class ShopPage(Horizontal):
         keep = focused.data.id if isinstance(focused, Card) and focused.board == "shop" else None
         cards = []
         prizes = store.prizes()
+        ready_counts = store.ready_counts()
         for index, p in enumerate(prizes):
             sold_out = p["stock"] is not None and p["stock"] <= 0
             stock = "" if p["stock"] is None else f" · {p['stock']} left"
             label = "SOLD OUT" if sold_out else "READY TO BUY" if balance >= p["cost"] else f"{p['cost'] - balance} OFF"
+            ready = ready_counts.get(p["id"], 0)
             actions = [] if sold_out else [("[$]", "buy", "Buy (b)")]
-            actions += [("[~]", "comment", "Comment (a)"), ("[x]", "delete", "Remove (x)")]
+            if ready:
+                actions.append(("[u]", "use", "Enjoy one (u)"))
+            actions += [("[*]", "save", "Save up for this (s)"), ("[~]", "comment", "Comment (a)"), ("[x]", "delete", "Remove (x)")]
             cards.append(
                 Card(
                     CardData(
                         id=p["id"],
-                        title=p["name"],
+                        title=("★ " if p["saving"] else "") + p["name"],
                         meta=f"◆ {p['cost']} points{stock}",
                         art=p["icon"],
                         progress=(min(balance, p["cost"]), p["cost"], label),
                         tone=SHOP_TONES[index % len(SHOP_TONES)],
-                        footer=f"{_plural(p['comments'], 'comment')}",
+                        footer=f"{_plural(p['comments'], 'comment')}"
+                        + (f" · {ready_counts[p['id']]} ready to enjoy" if ready_counts.get(p["id"]) else ""),
                         primary="" if sold_out else "buy",
                         actions=actions,
                     ),
@@ -338,6 +355,7 @@ class ShopPage(Horizontal):
                 f"◆ {prize['cost']} · {stock}\n\n",
                 f"{prize['description'] or 'No description yet.'}\n\n",
                 ("You can afford this." if gap <= 0 else f"You are {gap} points off.", f"bold {c['ql-yellow']}"),
+                ("\n★ You are saving up for this." if prize["saving"] else ""),
             )
         )
         lines = Text.assemble(_eyebrow("Comments"), "\n")
