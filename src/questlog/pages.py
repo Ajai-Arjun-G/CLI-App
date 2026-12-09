@@ -9,7 +9,7 @@ from textual.app import ComposeResult
 from textual.containers import Grid, Horizontal, ItemGrid, Vertical, VerticalScroll
 from textual.widgets import ContentSwitcher, Static
 
-from questlog.art import art
+from questlog.sprites import sprite
 from questlog.store import Store
 from questlog.widgets import Card, CardData, CardHighlighted, KanbanBoard, RowButton, Segmented, bar, palette
 
@@ -53,20 +53,27 @@ class HomePage(VerticalScroll):
     def compose(self) -> ComposeResult:
         with Grid(id="bento"):
             with Vertical(id="hero", classes="tile"):
-                yield Static(id="hero-eyebrow")
-                yield Static(id="hero-head")
-                yield Static(id="hero-level")
+                with Horizontal(id="hero-top"):
+                    with Vertical(id="hero-text"):
+                        yield Static(id="hero-eyebrow")
+                        yield Static(id="hero-head")
+                        yield Static(id="hero-level")
+                    yield Static(id="hero-sprite")
                 with Vertical(id="hero-panel"):
                     yield Static(id="upnext-title")
                     yield Vertical(id="upnext")
-            with Vertical(id="tile-points", classes="tile"):
-                yield Static(_eyebrow("Points"), classes="eb")
-                yield Static(id="points-figure")
-                yield Static(id="points-sub")
-            with Vertical(id="tile-streak", classes="tile"):
-                yield Static(_eyebrow("Streak"), classes="eb")
-                yield Static(id="streak-figure")
-                yield Static(id="streak-dots")
+            with Horizontal(id="tile-points", classes="tile"):
+                yield Static(id="points-sprite", classes="tile-sprite")
+                with Vertical(classes="tile-text"):
+                    yield Static(_eyebrow("Points"), classes="eb")
+                    yield Static(id="points-figure")
+                    yield Static(id="points-sub")
+            with Horizontal(id="tile-streak", classes="tile"):
+                yield Static(id="streak-sprite", classes="tile-sprite")
+                with Vertical(classes="tile-text"):
+                    yield Static(_eyebrow("Streak"), classes="eb")
+                    yield Static(id="streak-figure")
+                    yield Static(id="streak-dots")
             with Horizontal(id="tile-saving", classes="tile"):
                 yield Static(id="saving-art")
                 yield Static(id="saving-info")
@@ -88,6 +95,9 @@ class HomePage(VerticalScroll):
         c = palette(self)
         self._week(store, today, c)
         self._goals(store, c)
+        narrow = (self.query_one("#tile-points").size.width or 99) < 30
+        for sid in ("#points-sprite", "#streak-sprite"):
+            self.query_one(sid).display = not narrow
 
     def _rows(self, container_id: str, rows: list[RowButton], empty: str) -> None:
         container = self.query_one(container_id, Vertical)
@@ -135,6 +145,9 @@ class HomePage(VerticalScroll):
         rows += [RowButton(t["id"], t["title"], f"+{t['points']}", "tasks", "complete", done=True) for t in finished]
         self._rows("#upnext", rows, "Nothing planned. Add a task on the Today page." if not tasks else "All clear. Go spend some points.")
 
+        self.query_one("#hero-sprite", Static).update(sprite("star", c["ql-hero-fg"], c["ql-hero"]))
+        self.query_one("#points-sprite", Static).update(sprite("coin", c["ql-today-fg"], c["ql-today"]))
+        self.query_one("#streak-sprite", Static).update(sprite("flame", c["ql-streak-fg"], c["ql-streak"]))
         self.query_one("#points-figure", Static).update(big(str(summary["balance"])))
         self.query_one("#points-sub", Static).update(f"{summary['pace']} per day lately")
         streak = store.streak(today)
@@ -168,7 +181,7 @@ class HomePage(VerticalScroll):
         days = store.eta_days(nxt["cost"], today)
         gap = nxt["cost"] - balance
         when = "You can buy it now." if gap <= 0 else f"{gap} to go" + (f" · ~{_plural(days, 'day')}" if days else "")
-        art_widget.update(Text.assemble(art(nxt["icon"], c["ql-ink"]), "  "))
+        art_widget.update(sprite(nxt["icon"], c["ql-reward-fg"], c["ql-reward"]))
         width = max(10, (info.size.width or 30) - 2)
         info.update(
             Text.assemble(
@@ -186,17 +199,15 @@ class HomePage(VerticalScroll):
         series = store.points_by_day(monday, monday + timedelta(days=6))
         goal = store.daily_goal()
         scale = max(goal, max((v for _, v in series), default=0), 1)
-        cell = max(7, (chart.size.width or 49) // 7)
-        levels = max(3, (chart.size.height or 8) - 2)
+        cell = max(4, (chart.size.width or 49) // 7)
+        levels = max(3, (chart.size.height or 8) - 3)
         goal_row = max(1, min(levels, round(levels * goal / scale))) if goal else 0
         heights = [max(1, round(levels * v / scale)) if v else 0 for _, v in series]
         lines = []
         for level in range(levels, 0, -1):
             line = Text()
             for (_, v), h in zip(series, heights):
-                if h == level and v:
-                    line.append(str(v).center(cell), style=c["ql-ink"])
-                elif h >= level:
+                if h >= level:
                     style = c["ql-red"] if not goal or v >= goal else c["ql-ink"]
                     line.append(("█" * (cell - 2)).center(cell), style=style)
                 elif level == 1 and not v:
@@ -210,8 +221,11 @@ class HomePage(VerticalScroll):
         for i in range(7):
             day = monday + timedelta(days=i)
             labels.append(f"{day:%a}".upper().center(cell), style="bold underline" if day == today else "")
+        values = Text()
+        for _, v in series:
+            values.append((str(v) if v else "·").center(cell), style=c["ql-muted"] if not v else "bold")
         self.query_one("#week-eyebrow", Static).update(_eyebrow("This week" + ("  ·  ╌╌ daily goal" if goal else "")))
-        chart.update(Text("\n").join([*lines, labels]))
+        chart.update(Text("\n").join([*lines, labels, values]))
 
     def _goals(self, store: Store, c: dict) -> None:
         widget = self.query_one("#goals-summary", Static)
@@ -231,20 +245,36 @@ class HomePage(VerticalScroll):
 
 class TodayPage(Vertical):
     def compose(self) -> ComposeResult:
-        yield Static(id="today-head")
+        with Horizontal(id="today-tiles", classes="strip"):
+            yield Static(id="tt-done", classes="stile")
+            yield Static(id="tt-earn", classes="stile")
+            yield Static(id="tt-level", classes="stile")
         yield KanbanBoard("tasks", TASK_STAGES, id="task-board")
 
     def update_from(self, store: Store, today: date) -> None:
         c = palette(self)
         tasks = store.todays_tasks(today)
         done = sum(t["done"] for t in tasks)
-        self.query_one("#today-head", Static).update(
+        earn = sum(t["points"] for t in tasks if not t["done"])
+        lv = store.level()
+        daily = [t for t in tasks if t["recurrence"] == "daily"]
+        daily_left = sum(not t["done"] for t in daily)
+        hint = f"+10 bonus if you clear the {daily_left} daily left" if daily_left and len(daily) >= 2 else "daily bonus claimed" if len(daily) >= 2 else ""
+        self.query_one("#tt-done", Static).update(
             Text.assemble(
-                _eyebrow(f"{today:%A, %d %B}"),
-                "   ",
-                bar(done, len(tasks), 10, c["ql-red"], c["ql-track"]),
-                (f"   {done}/{len(tasks)} done", "bold"),
-                f"   ·   +{sum(t['points'] for t in tasks if not t['done'])} pts still to earn",
+                _eyebrow(f"{today:%A, %d %B}"), "\n",
+                (f"{done} / {len(tasks)}", "bold"), " done\n",
+                bar(done, len(tasks), 22, c["ql-red"], c["ql-track"]),
+            )
+        )
+        self.query_one("#tt-earn", Static).update(
+            Text.assemble(_eyebrow("Still to earn"), "\n", (f"+{earn} pts", "bold"), "\n", hint)
+        )
+        self.query_one("#tt-level", Static).update(
+            Text.assemble(
+                _eyebrow(f"Level {lv['level']} · {lv['title']}", c["ql-eyebrow"]), "\n",
+                bar(lv["into"], lv["span"], 22, c["ql-yellow"], c["ql-track"]), "\n",
+                f"{lv['next'] - lv['xp']} XP to level {lv['level'] + 1}",
             )
         )
         cards = []
@@ -273,6 +303,10 @@ class TodayPage(Vertical):
 
 class GoalsPage(Vertical):
     def compose(self) -> ComposeResult:
+        with Horizontal(id="goals-tiles", classes="strip"):
+            yield Static(id="gt-done", classes="stile")
+            yield Static(id="gt-reward", classes="stile")
+            yield Static(id="gt-due", classes="stile")
         yield Segmented(GOAL_HORIZONS, id="horizon")
         with ContentSwitcher(initial="goals-long", id="horizon-boards"):
             for key, _ in GOAL_HORIZONS:
@@ -288,6 +322,24 @@ class GoalsPage(Vertical):
 
     def update_from(self, store: Store, today: date) -> None:
         progress = store.goal_progress(today)
+        c = palette(self)
+        done = sum(g["stage"] == "done" for g in progress)
+        open_goals = [g for g in progress if g["stage"] != "done"]
+        waiting = sum(g["reward"] for g in open_goals if not g["rewarded"])
+        due = sorted((g for g in open_goals if g["target_date"]), key=lambda g: g["target_date"])
+        self.query_one("#gt-done", Static).update(
+            Text.assemble(_eyebrow("Goals reached"), "\n", (f"{done} / {len(progress)}", "bold"), "\n", bar(done, len(progress), 22, c["ql-red"], c["ql-track"]))
+        )
+        self.query_one("#gt-reward", Static).update(
+            Text.assemble(_eyebrow("Rewards waiting"), "\n", (f"+{waiting} pts", "bold"), "\n", f"across {_plural(len(open_goals), 'open goal')}")
+        )
+        self.query_one("#gt-due", Static).update(
+            Text.assemble(
+                _eyebrow("Next deadline", c["ql-eyebrow"]), "\n",
+                (due[0]["title"] if due else "No deadlines set", "bold"), "\n",
+                f"due {due[0]['target_date']}" if due else "Add a target date to a goal",
+            )
+        )
         for key, _ in GOAL_HORIZONS:
             cards = []
             for g in (p for p in progress if p["horizon"] == key):
@@ -324,7 +376,9 @@ class ShopPage(Horizontal):
 
     def compose(self) -> ComposeResult:
         with VerticalScroll(id="shop-scroll"):
-            yield Static(id="shop-banner")
+            with Horizontal(id="shop-banner-box"):
+                yield Static(id="shop-banner-sprite")
+                yield Static(id="shop-banner")
             yield Vertical(id="shop-groups")
         with Vertical(id="shop-detail"):
             yield Static(id="detail-info")
@@ -420,6 +474,8 @@ class ShopPage(Horizontal):
         nxt = store.next_prize()
         banner = self.query_one("#shop-banner", Static)
         balance = store.balance()
+        art_box = self.query_one("#shop-banner-sprite", Static)
+        art_box.update(sprite(nxt["icon"], c["ql-hero-fg"], c["ql-hero"]) if nxt else sprite("trophy", c["ql-hero-fg"], c["ql-hero"]))
         head = Text.assemble(("◆ ", "bold"), (f"{balance} points to spend\n\n", "bold"))
         if nxt is None:
             banner.update(Text.assemble(head, _eyebrow("Rewards", c["ql-eyebrow"]), "\n", ("Every prize is unlocked. Treat yourself.", "bold")))

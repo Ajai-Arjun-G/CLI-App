@@ -9,7 +9,7 @@ from importlib import resources
 from pathlib import Path
 
 from questlog.db import connect
-from questlog.art import ART
+from questlog.sprites import PRIZE_ICONS, SPRITES
 from questlog.store import QuestError, Store
 from questlog.themes import DEFAULT, LOOKS
 
@@ -67,7 +67,8 @@ def build_state(store: Store, days: int = 7, today: date | None = None) -> dict:
         },
         "theme": saved if saved in LOOKS else DEFAULT,
         "looks": {k: {f: getattr(v, f) for f in v.__dataclass_fields__} for k, v in LOOKS.items()},
-        "art": ART,
+        "sprites": SPRITES,
+        "prize_icons": PRIZE_ICONS,
     }
 
 

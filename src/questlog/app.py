@@ -9,7 +9,7 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.widgets import ContentSwitcher, DataTable, Label, Select, Static
 from textual_plotext import PlotextPlot
 
-from questlog.art import ICON_CHOICES
+from questlog.sprites import ICON_CHOICES
 from questlog.forms import ConfirmScreen, Field, FormScreen
 from questlog.pages import GOAL_HORIZONS, GoalsPage, HomePage, ShopPage, TodayPage
 from questlog.store import QuestError, Store
@@ -53,15 +53,18 @@ class QuestLogApp(App):
 
     .tile { border: solid $ql-line; padding: 0 1; height: 1fr; }
     .eb { height: 1; }
-    #bento { grid-size: 4; grid-columns: 1fr; grid-rows: 12 12 14; grid-gutter: 1 2; height: auto; }
+    #bento { grid-size: 4; grid-columns: 3fr 3fr 4fr 4fr; grid-rows: 12 12 14; grid-gutter: 1 2; height: auto; }
     #hero { column-span: 2; row-span: 2; background: $ql-hero; color: $ql-hero-fg; padding: 1 2; height: 100%; }
+    #hero-top { height: auto; }
+    #hero-text { width: 1fr; height: auto; }
+    #hero-sprite { width: 12; height: 6; margin-left: 2; }
     #hero-head { margin-top: 1; height: auto; }
     #hero-level { margin-top: 1; height: auto; }
     #hero-panel { background: $ql-panel; color: $ql-panel-fg; padding: 1 2; height: 1fr; margin-top: 1; }
     #upnext-title { height: 1; margin-bottom: 1; }
     #upnext { height: auto; }
-    #tile-points { background: $ql-today; color: $ql-today-fg; }
-    #tile-streak { background: $ql-streak; color: $ql-streak-fg; }
+    #tile-points { background: $ql-today; color: $ql-today-fg; padding: 0 2; }
+    #tile-streak { background: $ql-streak; color: $ql-streak-fg; padding: 0 2; }
     #tile-saving { column-span: 2; background: $ql-reward; color: $ql-reward-fg; padding: 1 2; }
     #saving-art { width: auto; height: auto; margin-top: 1; }
     #saving-info { width: 1fr; height: auto; }
@@ -70,12 +73,21 @@ class QuestLogApp(App):
     #tile-pack { background: $ql-card; }
     #pack-list { height: auto; }
     #points-sub { margin-top: 0; }
-    #today-head { height: 1; margin-bottom: 1; }
+    .tile-sprite { width: 12; height: 6; margin: 1 1 0 0; }
+    .tile-text { width: 1fr; height: 100%; }
+    .strip { height: 6; margin-bottom: 1; }
+    .stile { width: 1fr; height: 100%; margin-right: 2; padding: 0 2; border: solid $ql-line; }
+    .strip .stile:last-of-type { margin-right: 0; }
+    #tt-done, #gt-done { background: $ql-today; color: $ql-today-fg; }
+    #tt-earn, #gt-reward { background: $ql-streak; color: $ql-streak-fg; }
+    #tt-level, #gt-due { background: $ql-hero; color: $ql-hero-fg; }
     GoalsPage > Segmented { margin-bottom: 1; }
     #horizon-boards { height: 1fr; }
 
     #shop-scroll { width: 1fr; }
-    #shop-banner { height: auto; background: $ql-hero; color: $ql-hero-fg; padding: 1 2; margin-bottom: 0; }
+    #shop-banner-box { height: auto; background: $ql-hero; color: $ql-hero-fg; padding: 1 2; }
+    #shop-banner-sprite { width: 12; height: 6; margin-right: 3; }
+    #shop-banner { width: 1fr; height: auto; }
     .shop-grid { height: auto; grid-gutter: 0 1; }
     #shop-groups { height: auto; }
     .shop-rewards { height: auto; }
