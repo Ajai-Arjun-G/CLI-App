@@ -9,7 +9,7 @@ from textual.app import ComposeResult
 from textual.containers import Grid, Horizontal, ItemGrid, Vertical, VerticalScroll
 from textual.widgets import ContentSwitcher, Static
 
-from questlog.sprites import sprite
+from questlog.sprites import icon
 from questlog.store import Store
 from questlog.widgets import Card, CardData, CardHighlighted, KanbanBoard, RowButton, Segmented, bar, palette
 
@@ -145,9 +145,9 @@ class HomePage(VerticalScroll):
         rows += [RowButton(t["id"], t["title"], f"+{t['points']}", "tasks", "complete", done=True) for t in finished]
         self._rows("#upnext", rows, "Nothing planned. Add a task on the Today page." if not tasks else "All clear. Go spend some points.")
 
-        self.query_one("#hero-sprite", Static).update(sprite("star", c["ql-hero-fg"], c["ql-hero"]))
-        self.query_one("#points-sprite", Static).update(sprite("coin", c["ql-today-fg"], c["ql-today"]))
-        self.query_one("#streak-sprite", Static).update(sprite("flame", c["ql-streak-fg"], c["ql-streak"]))
+        self.query_one("#hero-sprite", Static).update(icon("star", c["ql-hero-fg"], c["ql-hero"]))
+        self.query_one("#points-sprite", Static).update(icon("coin", c["ql-today-fg"], c["ql-today"]))
+        self.query_one("#streak-sprite", Static).update(icon("flame", c["ql-streak-fg"], c["ql-streak"]))
         self.query_one("#points-figure", Static).update(big(str(summary["balance"])))
         self.query_one("#points-sub", Static).update(f"{summary['pace']} per day lately")
         streak = store.streak(today)
@@ -181,7 +181,7 @@ class HomePage(VerticalScroll):
         days = store.eta_days(nxt["cost"], today)
         gap = nxt["cost"] - balance
         when = "You can buy it now." if gap <= 0 else f"{gap} to go" + (f" · ~{_plural(days, 'day')}" if days else "")
-        art_widget.update(sprite(nxt["icon"], c["ql-reward-fg"], c["ql-reward"]))
+        art_widget.update(icon(nxt["icon"], c["ql-reward-fg"], c["ql-reward"]))
         width = max(10, (info.size.width or 30) - 2)
         info.update(
             Text.assemble(
@@ -475,7 +475,7 @@ class ShopPage(Horizontal):
         banner = self.query_one("#shop-banner", Static)
         balance = store.balance()
         art_box = self.query_one("#shop-banner-sprite", Static)
-        art_box.update(sprite(nxt["icon"], c["ql-hero-fg"], c["ql-hero"]) if nxt else sprite("trophy", c["ql-hero-fg"], c["ql-hero"]))
+        art_box.update(icon(nxt["icon"], c["ql-hero-fg"], c["ql-hero"]) if nxt else icon("trophy", c["ql-hero-fg"], c["ql-hero"]))
         head = Text.assemble(("◆ ", "bold"), (f"{balance} points to spend\n\n", "bold"))
         if nxt is None:
             banner.update(Text.assemble(head, _eyebrow("Rewards", c["ql-eyebrow"]), "\n", ("Every prize is unlocked. Treat yourself.", "bold")))

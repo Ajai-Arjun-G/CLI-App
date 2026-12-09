@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+import sys
 from datetime import date, timedelta
 from typing import Optional
 
@@ -18,8 +20,17 @@ def _store() -> Store:
 
 
 @cli.callback(invoke_without_command=True)
-def launch(ctx: typer.Context) -> None:
+def launch(
+    ctx: typer.Context,
+    icons: Optional[str] = typer.Option(
+        None, "--icons", help="How to draw icons: auto, pixel, emoji, ascii or off (default auto)."
+    ),
+) -> None:
     """Launch the full-screen app when no subcommand is given."""
+    if icons:
+        if icons.lower() not in ("auto", "pixel", "emoji", "ascii", "off"):
+            raise typer.BadParameter("Use auto, pixel, emoji, ascii or off.", param_hint="--icons")
+        os.environ["QUESTLOG_ICONS"] = icons.lower()
     if ctx.invoked_subcommand is None:
         from questlog.app import QuestLogApp
 
@@ -130,6 +141,32 @@ def web(
 
     _store()  # create and seed the database up front
     serve(host, port)
+
+
+@cli.command()
+def icons() -> None:
+    """Show which icon styles your terminal can draw (and what questlog picked)."""
+    from rich.console import Console
+    from rich.text import Text
+
+    from questlog.sprites import MODES, detect_mode, icon
+
+    console = Console()
+    mode = detect_mode(console.color_system)
+    console.print(f"Terminal: {os.environ.get('WT_SESSION') and 'Windows Terminal' or os.environ.get('TERM_PROGRAM') or os.environ.get('TERM') or 'unknown'}")
+    console.print(f"Colours: {console.color_system or 'none'}   Encoding: {getattr(sys.stdout, 'encoding', '?')}   Width: {console.width} columns")
+    console.print(f"Chosen style: [bold]{mode}[/bold]  (override with --icons or QUESTLOG_ICONS)\n")
+    for style in MODES[:3]:
+        console.print(f"[bold]{style}[/bold]: if this looks right, run  questlog --icons {style}")
+        row = [icon(name, "#231F20", "#FDC25C", style) for name in ("coffee", "trophy", "flame")]
+        for line in range(6):
+            out = Text()
+            for cell in row:
+                lines = cell.split("\n")
+                out.append_text(lines[line] if line < len(lines) else Text(""))
+                out.append("   ")
+            console.print(out)
+        console.print()
 
 
 def main() -> None:

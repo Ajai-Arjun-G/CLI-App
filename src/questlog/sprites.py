@@ -5,6 +5,9 @@ share one text row (half blocks), so a sprite takes 12 columns by 6 rows.
 """
 from __future__ import annotations
 
+import os
+import sys
+
 from rich.style import Style
 from rich.text import Text
 
@@ -203,6 +206,140 @@ def sprite(name: str, ink: str, bg: str) -> Text:
         if y < 10:
             text.append("\n")
     return text
+
+
+# Fallback line art for terminals that cannot show the pixel icons.
+ART: dict[str, list[str]] = {
+    "coffee": [
+        "   ) )  ",
+        " ╭─────╮ ",
+        " │ ~~~ │╮",
+        " ╰─────╯╯",
+        "  ╰───╯  ",
+    ],
+    "game": [
+        " ╭━━━━━━━╮ ",
+        "╭╯ +   o  ╰╮",
+        "│  +  o o  │",
+        "╰━╯       ╰━╯",
+    ],
+    "pizza": [
+        " ╭───────╮ ",
+        "  ╲ o   o╱  ",
+        "   ╲  o ╱   ",
+        "    ╲  ╱    ",
+        "     ╲╱     ",
+    ],
+    "movie": [
+        " ▛▀▄▀▄▀▄▀▜ ",
+        "╭─────────╮",
+        "│    ▶    │",
+        "│  MOVIE  │",
+        "╰─────────╯",
+    ],
+    "book": [
+        " ╭───╮╭───╮ ",
+        " │ ≡ ││ ≡ │ ",
+        " │ ≡ ││ ≡ │ ",
+        " ╰───╯╰───╯ ",
+    ],
+    "trophy": [
+        " ╭───────╮ ",
+        "╭│ * * * │╮",
+        "╰╲───────╱╯",
+        "   │   │   ",
+        "  ╭┴───┴╮  ",
+    ],
+    "gift": [
+        "  ╭─╮ ╭─╮  ",
+        " ╭╯ ╰┬╯ ╰╮ ",
+        " ├───┼───┤ ",
+        " │   │   │ ",
+        " ╰───┴───╯ ",
+    ],
+    "flame": [
+        "   (   ",
+        "  ) \\  ",
+        " / ) ( ",
+        " \\(_)/ ",
+    ],
+    "target": [
+        "  ╭─────╮  ",
+        " ╭╯ ╭─╮ ╰╮ ",
+        " │  │●│  │ ",
+        " ╰╮ ╰─╯ ╭╯ ",
+        "  ╰─────╯  ",
+    ],
+    "coin": [
+        "  ╭───╮  ",
+        " ╭╯ $ ╰╮ ",
+        " │  $  │ ",
+        " ╰╮ $ ╭╯ ",
+        "  ╰───╯  ",
+    ],
+    "star": [
+        "    *    ",
+        "  *****  ",
+        " ******* ",
+        "  *   *  ",
+        " *     * ",
+    ],
+    "bag": [
+        "   ╭─╮   ",
+        " ╭─┴─┴─╮ ",
+        " │ ▄▄▄ │ ",
+        " │ ▀▀▀ │ ",
+        " ╰─────╯ ",
+    ],
+}
+
+EMOJI = {
+    "coffee": "☕", "game": "🎮", "pizza": "🍕", "movie": "🎬", "book": "📚", "trophy": "🏆",
+    "gift": "🎁", "coin": "🪙", "flame": "🔥", "star": "⭐", "target": "🎯", "bag": "🎒",
+}
+
+MODES = ("pixel", "emoji", "ascii", "off")
+_mode = "pixel"
+
+
+def detect_mode(color_system: str | None = None) -> str:
+    """Pick how to draw icons. Override with QUESTLOG_ICONS=pixel|emoji|ascii|off."""
+    forced = os.environ.get("QUESTLOG_ICONS", "auto").strip().lower()
+    if forced in MODES:
+        return forced
+    encoding = (getattr(sys.stdout, "encoding", None) or "").lower()
+    if "utf" not in encoding:
+        return "ascii"
+    if color_system in ("truecolor", "256"):
+        return "pixel"
+    return "ascii"
+
+
+def set_mode(mode: str) -> None:
+    global _mode
+    _mode = mode if mode in MODES else "pixel"
+
+
+def current_mode() -> str:
+    return _mode
+
+
+def ascii_art(name: str, ink: str, bg: str) -> Text:
+    lines = ART.get(name, ART["gift"])
+    width = max(len(line) for line in lines)
+    return Text("\n".join(line.ljust(width) for line in lines), style=Style(color=ink, bgcolor=bg))
+
+
+def icon(name: str, ink: str, bg: str, mode: str | None = None) -> Text:
+    """Draw an icon in the active mode (pixel art, emoji, line art, or nothing)."""
+    mode = mode or _mode
+    if mode == "off":
+        return Text("")
+    if mode == "emoji":
+        return Text(EMOJI.get(name, "🎁"), justify="center")
+    if mode == "ascii":
+        return ascii_art(name, ink, bg)
+    return sprite(name, ink, bg)
 
 
 PRIZE_ICONS = ["coffee", "game", "pizza", "movie", "book", "trophy", "gift"]

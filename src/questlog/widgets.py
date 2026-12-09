@@ -11,7 +11,7 @@ from textual.reactive import reactive
 from textual.widget import Widget
 from textual.widgets import Static
 
-from questlog.sprites import sprite
+from questlog.sprites import icon
 from questlog.store import Store
 
 
@@ -235,7 +235,7 @@ class Card(Vertical, can_focus=True):
         c, d = palette(self), self.data
         if d.art:
             tone_bg = {"yellow": c["ql-yellow"], "sky": c["ql-sky"], "khaki": c["ql-khaki"]}.get(d.tone, c["ql-card"])
-            yield Static(sprite(d.art, c["ql-ink"], tone_bg), classes="art")
+            yield Static(icon(d.art, c["ql-ink"], tone_bg), classes="art")
         yield Static(Text(d.title), classes="title")
         if d.price:
             yield Static(Text(d.price), classes="price")

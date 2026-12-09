@@ -14,3 +14,16 @@ questlog status | tasks | complete ID | shop | buy ID | report
 - **Shop**: star a prize (`s`) to save up for it (it replaces "Next reward"), enjoy bought rewards (`u`), comment on prizes.
 - **Achievements** are on the Reports page.
 - Data lives in `~/.questlog/questlog.db` (override with `QUESTLOG_DB`). The web server binds to localhost only by default.
+
+## Icons not showing right?
+
+The terminal app draws pixel-art icons with half-block characters and colours. Run `questlog icons` to see what your terminal supports, then pick a style with `questlog --icons pixel|emoji|ascii|off` (or set `QUESTLOG_ICONS`). By default it uses pixel art when the terminal has 256 or true colour and falls back to line art otherwise. Icons in the web app are SVG and work everywhere.
+
+## Running a branch
+
+```
+git fetch origin
+git checkout feature/rewards-shop-web
+python -m pip install -e .
+python -m questlog        # or: questlog
+```
