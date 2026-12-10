@@ -17,7 +17,7 @@ questlog status | tasks | complete ID | shop | buy ID | report
 
 ## Icons not showing right?
 
-The terminal app draws pixel-art icons with half-block characters and colours. Run `questlog icons` to see what your terminal supports, then pick a style with `questlog --icons pixel|emoji|ascii|off` (or set `QUESTLOG_ICONS`). By default it uses pixel art when the terminal has 256 or true colour and falls back to line art otherwise. Icons in the web app are SVG and work everywhere.
+By default the terminal app is deliberately plain: soft colour tiles, smooth progress bars and one small symbol beside each prize name, with no picture icons to render badly. If you want pictures, run `questlog icons` to see what your terminal supports, then pick `questlog --icons pixel|emoji|ascii|off` (or set `QUESTLOG_ICONS`). The web app draws its icons as line-art SVG and works everywhere.
 
 ## Running a branch
 

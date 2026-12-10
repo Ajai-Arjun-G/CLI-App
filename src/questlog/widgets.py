@@ -11,7 +11,7 @@ from textual.reactive import reactive
 from textual.widget import Widget
 from textual.widgets import Static
 
-from questlog.sprites import icon
+from questlog.sprites import glyph, icon, uses_art
 from questlog.store import Store
 
 
@@ -19,11 +19,23 @@ def palette(widget) -> dict[str, str]:
     return widget.app.get_css_variables()
 
 
+ACTION_WORDS = {
+    "start": "Start", "complete": "Done", "note": "Note", "delete": "Delete", "back": "Back",
+    "left": "←", "right": "→", "comment": "Comment", "edit": "Edit", "buy": "Buy", "use": "Enjoy", "save": "Save up",
+}
+
+
 def bar(done: int, total: int, width: int = 20, fill: str = "", rest: str = "") -> Text:
-    filled = round(width * min(done, total) / total) if total else 0
-    text = Text()
-    text.append("█" * filled, style=fill)
-    text.append("█" * (width - filled), style=rest)
+    """A smooth progress bar with eighth-block precision."""
+    eighths = round(width * 8 * min(done, total) / total) if total else 0
+    full, part = divmod(eighths, 8)
+    text = Text(no_wrap=True)
+    text.append("█" * full, style=fill)
+    used = full
+    if part and used < width:
+        text.append(" ▏▎▍▌▋▊▉"[part], style=f"{fill} on {rest}")
+        used += 1
+    text.append("█" * (width - used), style=rest)
     return text
 
 
@@ -105,10 +117,8 @@ class Hud(Horizontal):
     DEFAULT_CSS = """
     Hud { height: 1; margin: 1 2 0 2; }
     Hud .chip { width: auto; height: 1; padding: 0 1; margin-right: 1; text-style: bold; }
-    Hud #hud-points { background: $ql-chip1; color: $ql-chip1-fg; }
-    Hud #hud-level { background: $ql-chip3; color: $ql-chip3-fg; }
-    Hud #hud-streak { background: $ql-chip2; color: $ql-chip2-fg; }
-    Hud #hud-next { background: $ql-chip3; color: $ql-chip3-fg; }
+    Hud .chip { background: $ql-paper; color: $ql-ink; text-style: none; padding: 0 2; margin-right: 2; }
+    Hud #hud-points { background: $ql-yellow; color: $ql-ink; text-style: bold; }
     """
 
     def compose(self) -> ComposeResult:
@@ -120,26 +130,26 @@ class Hud(Horizontal):
     def update_from(self, store: Store, today) -> None:
         c = palette(self)
         balance = store.balance()
-        self.query_one("#hud-points", Static).update(f"◆ {balance} POINTS")
+        self.query_one("#hud-points", Static).update(f"◆ {balance} points")
         lv = store.level()
         self.query_one("#hud-level", Static).update(
             Text.assemble(
-                f"LV {lv['level']} {lv['title'].upper()}  ",
+                f"Lv {lv['level']} {lv['title']}  ",
                 bar(lv["into"], lv["span"], 5, c["ql-yellow"], c["ql-chip-track"]),
             )
         )
-        self.query_one("#hud-streak", Static).update(f"▲ {store.streak(today)} DAY STREAK")
+        self.query_one("#hud-streak", Static).update(f"▲ {store.streak(today)} day streak")
         nxt = store.next_prize()
         chip = self.query_one("#hud-next", Static)
         if nxt is None:
-            chip.update("★ EVERY PRIZE UNLOCKED")
+            chip.update("★ Every prize unlocked")
             return
         gap = nxt["cost"] - balance
         chip.update(
             Text.assemble(
-                f"{'★ SAVING' if nxt['saving'] else 'NEXT'}: {nxt['name'].upper()}  ",
+                f"{'★ Saving' if nxt['saving'] else 'Next'}: {nxt['name']}  ",
                 bar(balance, nxt["cost"], 7, c["ql-yellow"], c["ql-chip-track"]),
-                f"  {gap} TO GO",
+                f"  {gap} to go",
             )
         )
 
@@ -191,13 +201,14 @@ class ActionIcon(Static):
 
 class Card(Vertical, can_focus=True):
     DEFAULT_CSS = """
-    Card { height: auto; padding: 0 1; margin-bottom: 1; background: $ql-card; color: $ql-ink; border-left: blank $ql-card; }
-    Card:focus { border-left: thick $ql-red; }
-    Card.-boxed { border: solid $ql-line; }
-    Card.-boxed:focus { border: heavy $ql-red; }
-    Card.-yellow { background: $ql-yellow; }
-    Card.-sky { background: $ql-sky; }
-    Card.-khaki { background: $ql-khaki; }
+    Card { height: auto; padding: 0 1; margin-bottom: 1; background: $ql-card; color: $ql-ink; border: tall $ql-card; }
+    Card:focus { border: tall $ql-red; }
+    Card.-boxed { border: tall $ql-card; }
+    Card.-boxed:focus { border: tall $ql-red; }
+    Card.-yellow { background: $ql-yellow; border: tall $ql-yellow; }
+    Card.-sky { background: $ql-sky; border: tall $ql-sky; }
+    Card.-khaki { background: $ql-khaki; border: tall $ql-khaki; }
+    Card.-yellow:focus, Card.-sky:focus, Card.-khaki:focus { border: tall $ql-red; }
     Card .art { color: $ql-ink; margin-bottom: 1; width: 1fr; content-align: center middle; }
     Card .title { text-style: bold; }
     Card .price { text-style: bold; }
@@ -233,10 +244,10 @@ class Card(Vertical, can_focus=True):
 
     def compose(self) -> ComposeResult:
         c, d = palette(self), self.data
-        if d.art:
+        if d.art and uses_art():
             tone_bg = {"yellow": c["ql-yellow"], "sky": c["ql-sky"], "khaki": c["ql-khaki"]}.get(d.tone, c["ql-card"])
             yield Static(icon(d.art, c["ql-ink"], tone_bg), classes="art")
-        yield Static(Text(d.title), classes="title")
+        yield Static(Text(f"{glyph(d.art)}  {d.title}" if d.art and not uses_art() else d.title), classes="title")
         if d.price:
             yield Static(Text(d.price), classes="price")
         if d.meta:
@@ -253,7 +264,7 @@ class Card(Vertical, can_focus=True):
             yield Static(Text(d.cta), classes="cta")
         with Horizontal(classes="actions"):
             for label, action, tip in d.actions:
-                yield ActionIcon(label, action, tip)
+                yield ActionIcon(ACTION_WORDS.get(action, label), action, tip)
 
     def on_focus(self) -> None:
         self.post_message(CardHighlighted(self))
@@ -308,13 +319,13 @@ class RowButton(Static, can_focus=True):
         Binding("space", "trigger", show=False),
     ]
 
-    def __init__(self, row_id: int, left: str, right: str, board: str, action: str, mark: str = "[ ]", done: bool = False) -> None:
+    def __init__(self, row_id: int, left: str, right: str, board: str, action: str, mark: str = "○", done: bool = False) -> None:
         super().__init__(classes="-done" if done else "")
         self.data = CardData(id=row_id)
         self.board = board
         self.action = action
         self.action_names = {action} if not done else set()
-        self.left, self.right, self.mark = left, right, ("[x]" if done else mark)
+        self.left, self.right, self.mark = left, right, ("✓" if done else mark)
         self.can_focus = not done
 
     def render(self) -> Text:
@@ -357,22 +368,22 @@ class KanbanColumn(Vertical):
 class KanbanBoard(Horizontal):
     DEFAULT_CSS = """
     KanbanBoard { height: 1fr; }
-    KanbanBoard .kcol { width: 1fr; height: 1fr; margin-right: 1; }
+    KanbanBoard .kcol { width: 1fr; height: 1fr; margin-right: 2; }
     KanbanBoard .kcol:last-of-type { margin-right: 0; }
     KanbanBoard .khead { height: 1; }
     KanbanBoard .khead-label { width: auto; padding: 0 1; text-style: bold; color: $ql-ink; }
     KanbanBoard .khead-fill { width: 1fr; }
-    KanbanBoard .stage-todo { border-left: thick $ql-col-todo; }
+    KanbanBoard .stage-todo { }
     KanbanBoard .stage-todo .khead-label, KanbanBoard .stage-todo .khead-fill { background: $ql-col-todo; }
     KanbanBoard .stage-todo .kbody { background: $ql-tint-todo; }
-    KanbanBoard .stage-doing { border-left: thick $ql-col-doing; }
+    KanbanBoard .stage-doing { }
     KanbanBoard .stage-doing .khead-label, KanbanBoard .stage-doing .khead-fill { background: $ql-col-doing; }
     KanbanBoard .stage-doing .kbody { background: $ql-tint-doing; }
-    KanbanBoard .stage-done { border-left: thick $ql-col-done; }
+    KanbanBoard .stage-done { }
     KanbanBoard .stage-done .khead-label { background: $ql-col-done; }
-    KanbanBoard .stage-done .khead-fill { background: $ql-col-done; hatch: right $ql-hatch 45%; }
+    KanbanBoard .stage-done .khead-fill { background: $ql-col-done; }
     KanbanBoard .stage-done .kbody { background: $ql-tint-done; }
-    KanbanBoard .kbody { height: 1fr; padding: 1 1 0 1; }
+    KanbanBoard .kbody { height: 1fr; padding: 1 2 0 2; }
     KanbanBoard .empty { color: $ql-ink; }
     """
 
@@ -390,7 +401,7 @@ class KanbanBoard(Horizontal):
         keep = focused.data.id if isinstance(focused, Card) and focused.board == self.key else None
         for column in self.query(KanbanColumn):
             mine = [c for c in cards if c.stage == column.stage]
-            column.query_one(".khead-label", Static).update(Text(f"{column.label.upper()} · {len(mine)}"))
+            column.query_one(".khead-label", Static).update(Text(f"● {column.label} · {len(mine)}"))
             body = column.query_one(".kbody")
             body.remove_children()
             body.mount(*([Card(c, self.key) for c in mine] or [Static("Nothing here yet.", classes="empty")]))
@@ -408,7 +419,7 @@ class KeyBar(Static):
     """Footer that lists only the keys that work on the current page."""
 
     DEFAULT_CSS = """
-    KeyBar { dock: bottom; height: 2; padding: 0 1; border-top: solid $ql-line; }
+    KeyBar { dock: bottom; height: 2; padding: 0 1; margin-top: 1; }
     """
 
     def show(self, keys: list[tuple[str, str]]) -> None:

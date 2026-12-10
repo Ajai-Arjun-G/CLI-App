@@ -101,6 +101,7 @@ def _build(key: str, look: Look) -> Theme:
             "ql-tint-todo": _mix(look.col_todo, look.bg, 0.22),
             "ql-tint-doing": _mix(look.col_doing, look.bg, 0.22),
             "ql-tint-done": _mix(look.col_done, look.bg, 0.22),
+            "ql-paper": _mix(look.ink, look.bg, 0.07),
             "ql-chip-track": _mix(look.chip3_fg, look.chip3, 0.3),
             "block-cursor-foreground": look.bg,
             "block-cursor-background": look.ink,

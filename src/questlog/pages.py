@@ -39,10 +39,17 @@ GLYPHS = {
 
 
 def big(text: str, unit: str = "") -> Text:
-    """Five-row block lettering; an optional unit sits on the bottom row."""
-    rows = [" ".join(GLYPHS.get(ch, GLYPHS[" "])[r] for ch in text) for r in range(5)]
-    rows[4] += unit
-    return Text("\n".join(rows), style="bold")
+    """Chunky digits drawn with half blocks: three smooth rows instead of five heavy ones."""
+    rows = [" ".join(GLYPHS.get(ch, GLYPHS[" "])[r] for ch in text) for r in range(5)] + [""]
+    rows[5] = " " * len(rows[0])
+    lines = []
+    for top, bottom in ((0, 1), (2, 3), (4, 5)):
+        line = ""
+        for t, b in zip(rows[top], rows[bottom]):
+            line += "█" if t != " " and b != " " else "▀" if t != " " else "▄" if b != " " else " "
+        lines.append(line)
+    lines[2] += unit
+    return Text("\n".join(lines), style="bold")
 
 
 def _eyebrow(text: str, style: str = "") -> Text:
@@ -162,7 +169,7 @@ class HomePage(VerticalScroll):
         self._week(store, today, c)
         self._goals(store, c)
         pack = [
-            RowButton(p["id"], p["prize_name"], "enjoy", "pack", "use", mark="[·]")
+            RowButton(p["id"], p["prize_name"], "enjoy", "pack", "use", mark="◇")
             for p in store.purchases()
             if not p["used_on"]
         ][:5]
@@ -456,7 +463,7 @@ class ShopPage(Horizontal):
             if pch["used_on"]:
                 rewards.append(RowButton(pch["id"], pch["prize_name"], f"enjoyed {pch['used_on']}", "pack", "use", done=True))
             else:
-                rewards.append(RowButton(pch["id"], pch["prize_name"], f"bought {pch['purchased_on']} · enjoy", "pack", "use", mark="[·]"))
+                rewards.append(RowButton(pch["id"], pch["prize_name"], f"bought {pch['purchased_on']} · enjoy", "pack", "use", mark="◇"))
         widgets.append(Vertical(*(rewards or [Static("Nothing yet. Buy a prize above.")]), classes="shop-rewards"))
 
         self._banner(store, today, palette(self))
@@ -490,7 +497,7 @@ class ShopPage(Horizontal):
                 "\n",
                 (f"{nxt['name']}  ", "bold"),
                 f"{balance}/{nxt['cost']}  ",
-                bar(balance, nxt["cost"], 24, c["ql-yellow"], c["ql-track"]),
+                bar(balance, nxt["cost"], 24, c["ql-red"], c["ql-track"]),
                 f"\n{when}",
             )
         )

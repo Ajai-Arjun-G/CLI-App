@@ -149,14 +149,16 @@ def icons() -> None:
     from rich.console import Console
     from rich.text import Text
 
-    from questlog.sprites import MODES, detect_mode, icon
+    from questlog.sprites import MODES, detect_mode, glyph, icon
 
     console = Console()
     mode = detect_mode(console.color_system)
     console.print(f"Terminal: {os.environ.get('WT_SESSION') and 'Windows Terminal' or os.environ.get('TERM_PROGRAM') or os.environ.get('TERM') or 'unknown'}")
     console.print(f"Colours: {console.color_system or 'none'}   Encoding: {getattr(sys.stdout, 'encoding', '?')}   Width: {console.width} columns")
     console.print(f"Chosen style: [bold]{mode}[/bold]  (override with --icons or QUESTLOG_ICONS)\n")
-    for style in MODES[:3]:
+    console.print("[bold]stamp[/bold] (clean, default): one small symbol beside names, no pictures")
+    console.print("   " + "   ".join(f"{glyph(n)} {n}" for n in ("coffee", "game", "pizza", "movie", "book", "trophy", "gift")) + "\n")
+    for style in MODES[1:4]:
         console.print(f"[bold]{style}[/bold]: if this looks right, run  questlog --icons {style}")
         row = [icon(name, "#231F20", "#FDC25C", style) for name in ("coffee", "trophy", "flame")]
         for line in range(6):

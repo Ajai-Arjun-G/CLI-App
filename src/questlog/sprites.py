@@ -298,8 +298,43 @@ EMOJI = {
     "gift": "🎁", "coin": "🪙", "flame": "🔥", "star": "⭐", "target": "🎯", "bag": "🎒",
 }
 
-MODES = ("pixel", "emoji", "ascii", "off")
-_mode = "pixel"
+STAMPS = {
+    "coffee": "♨", "game": "◈", "pizza": "◔", "movie": "▶", "book": "▤", "trophy": "♛",
+    "gift": "❖", "coin": "◉", "flame": "▲", "star": "★", "target": "◎", "bag": "▣",
+}
+MODES = ("stamp", "pixel", "emoji", "ascii", "off")
+_mode = "stamp"
+
+
+def _blend(front: str, back: str, amount: float) -> str:
+    a, b = (tuple(int(c[i : i + 2], 16) for i in (1, 3, 5)) for c in (front, back))
+    return "#" + "".join(f"{round(x * amount + y * (1 - amount)):02X}" for x, y in zip(a, b))
+
+
+def uses_art() -> bool:
+    """True when icons are drawn as multi-line pictures (pixel, ascii or emoji)."""
+    return _mode in ("pixel", "ascii", "emoji")
+
+
+def glyph(name: str) -> str:
+    return STAMPS.get(name, STAMPS["gift"])
+
+
+def stamp(name: str, ink: str, bg: str) -> Text:
+    """A soft rounded chip with one clean glyph: smooth on any UTF-8 terminal."""
+    glyph = STAMPS.get(name, STAMPS["gift"])
+    fill = _blend(ink, bg, 0.14)
+    edge = Style(color=fill, bgcolor=bg)
+    body = Style(color=ink, bgcolor=fill, bold=True)
+    w = 12
+    text = Text(no_wrap=True)
+    text.append("▗" + "▄" * (w - 2) + "▖\n", style=edge)
+    text.append("█" + " " * (w - 2) + "█\n", style=Style(color=fill, bgcolor=fill))
+    text.append(" " * 5 + glyph + " " * 6, style=body)
+    text.append("\n")
+    text.append("█" + " " * (w - 2) + "█\n", style=Style(color=fill, bgcolor=fill))
+    text.append("▝" + "▀" * (w - 2) + "▘", style=edge)
+    return text
 
 
 def detect_mode(color_system: str | None = None) -> str:
@@ -310,14 +345,14 @@ def detect_mode(color_system: str | None = None) -> str:
     encoding = (getattr(sys.stdout, "encoding", None) or "").lower()
     if "utf" not in encoding:
         return "ascii"
-    if color_system in ("truecolor", "256"):
-        return "pixel"
+    if color_system in ("truecolor", "256", "standard"):
+        return "stamp"
     return "ascii"
 
 
 def set_mode(mode: str) -> None:
     global _mode
-    _mode = mode if mode in MODES else "pixel"
+    _mode = mode if mode in MODES else "stamp"
 
 
 def current_mode() -> str:
@@ -339,7 +374,9 @@ def icon(name: str, ink: str, bg: str, mode: str | None = None) -> Text:
         return Text(EMOJI.get(name, "🎁"), justify="center")
     if mode == "ascii":
         return ascii_art(name, ink, bg)
-    return sprite(name, ink, bg)
+    if mode == "pixel":
+        return sprite(name, ink, bg)
+    return Text("")
 
 
 PRIZE_ICONS = ["coffee", "game", "pizza", "movie", "book", "trophy", "gift"]

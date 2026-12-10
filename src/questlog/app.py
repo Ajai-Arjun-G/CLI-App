@@ -9,7 +9,7 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.widgets import ContentSwitcher, DataTable, Label, Select, Static
 from textual_plotext import PlotextPlot
 
-from questlog.sprites import ICON_CHOICES, detect_mode, set_mode
+from questlog.sprites import ICON_CHOICES, detect_mode, set_mode, uses_art
 from questlog.forms import ConfirmScreen, Field, FormScreen
 from questlog.pages import GOAL_HORIZONS, GoalsPage, HomePage, ShopPage, TodayPage
 from questlog.store import QuestError, Store
@@ -43,7 +43,8 @@ def _rgb(hex_color: str) -> tuple[int, int, int]:
 class QuestLogApp(App):
     TITLE = "QuestLog"
     CSS = """
-    Screen { background: $ql-bg; color: $ql-ink; }
+    * { scrollbar-size-vertical: 1; }
+    Screen { background: $ql-bg; color: $ql-ink; scrollbar-size-vertical: 1; scrollbar-background: $ql-bg; scrollbar-corner-color: $ql-bg; scrollbar-background-hover: $ql-bg; scrollbar-background-active: $ql-bg; scrollbar-color: $ql-track; scrollbar-color-hover: $ql-muted; scrollbar-color-active: $ql-red; }
     #nav { margin-top: 1; }
     #pages { height: 1fr; padding: 1 2 0 2; }
     #pages > * { height: 1fr; }
@@ -51,48 +52,49 @@ class QuestLogApp(App):
     DataTable > .datatable--header { background: $ql-nav; color: $ql-nav-fg; text-style: bold; }
     DataTable > .datatable--cursor { background: $ql-red; color: $ql-ink; }
 
-    .tile { border: solid $ql-line; padding: 0 1; height: 1fr; }
+    .tile { background: $ql-paper; padding: 1 2; height: 1fr; }
     .eb { height: 1; }
     #bento { grid-size: 4; grid-columns: 3fr 3fr 4fr 4fr; grid-rows: 12 12 14; grid-gutter: 1 2; height: auto; }
-    #hero { column-span: 2; row-span: 2; background: $ql-hero; color: $ql-hero-fg; padding: 1 2; height: 100%; }
+    #hero { column-span: 2; row-span: 2; background: $ql-hero; color: $ql-hero-fg; padding: 1 3; height: 100%; }
     #hero-top { height: auto; }
     #hero-text { width: 1fr; height: auto; }
     #hero-sprite { width: 14; height: 6; margin-left: 2; }
     #hero-head { margin-top: 1; height: auto; }
     #hero-level { margin-top: 1; height: auto; }
-    #hero-panel { background: $ql-panel; color: $ql-panel-fg; padding: 1 2; height: 1fr; margin-top: 1; }
+    #hero-panel { background: $ql-panel; color: $ql-panel-fg; padding: 0 2; height: 1fr; margin-top: 1; }
     #upnext-title { height: 1; margin-bottom: 1; }
     #upnext { height: auto; }
-    #tile-points { background: $ql-today; color: $ql-today-fg; padding: 0 2; }
-    #tile-streak { background: $ql-streak; color: $ql-streak-fg; padding: 0 2; }
-    #tile-saving { column-span: 2; background: $ql-reward; color: $ql-reward-fg; padding: 1 2; }
+    #tile-points { background: $ql-paper; }
+    #tile-streak { background: $ql-streak; color: $ql-streak-fg; }
+    #tile-saving { column-span: 2; background: $ql-today; color: $ql-today-fg; padding: 1 2; }
     #saving-art { width: auto; height: auto; margin-top: 1; }
     #saving-info { width: 1fr; height: auto; }
     #tile-week { column-span: 2; }
     #week-chart { height: 1fr; }
-    #tile-pack { background: $ql-card; }
+    #tile-pack { background: $ql-paper; }
     #pack-list { height: auto; }
     #points-sub { margin-top: 0; }
     .tile-sprite { width: 14; height: 6; margin: 1 1 0 0; }
+    .-noart #hero-sprite, .-noart .tile-sprite, .-noart #saving-art, .-noart #shop-banner-sprite { display: none; }
     .tile-text { width: 1fr; height: 100%; }
     .strip { height: 6; margin-bottom: 1; }
-    .stile { width: 1fr; height: 100%; margin-right: 2; padding: 0 2; border: solid $ql-line; }
+    .stile { width: 1fr; height: 100%; margin-right: 2; padding: 1 2; background: $ql-paper; }
     .strip .stile:last-of-type { margin-right: 0; }
-    #tt-done, #gt-done { background: $ql-today; color: $ql-today-fg; }
-    #tt-earn, #gt-reward { background: $ql-streak; color: $ql-streak-fg; }
+    #tt-done, #gt-done { background: $ql-paper; }
+    #tt-earn, #gt-reward { background: $ql-today; color: $ql-today-fg; }
     #tt-level, #gt-due { background: $ql-hero; color: $ql-hero-fg; }
     GoalsPage > Segmented { margin-bottom: 1; }
     #horizon-boards { height: 1fr; }
 
     #shop-scroll { width: 1fr; }
-    #shop-banner-box { height: auto; background: $ql-hero; color: $ql-hero-fg; padding: 1 2; }
+    #shop-banner-box { height: auto; background: $ql-today; color: $ql-today-fg; padding: 1 3; }
     #shop-banner-sprite { width: 14; height: 6; margin-right: 3; }
     #shop-banner { width: 1fr; height: auto; }
     .shop-grid { height: auto; grid-gutter: 0 1; }
     #shop-groups { height: auto; }
     .shop-rewards { height: auto; }
     .sec { height: auto; margin: 1 0; }
-    #shop-detail { width: 42; margin-left: 2; height: 1fr; background: $ql-detail; color: $ql-detail-fg; border: solid $ql-detail; padding: 1 2; }
+    #shop-detail { width: 42; margin-left: 2; height: 1fr; background: $ql-detail; color: $ql-detail-fg; border: tall $ql-detail; padding: 1 2; }
     #detail-info { height: auto; }
     #detail-comments { height: auto; margin-top: 1; }
 
@@ -131,6 +133,7 @@ class QuestLogApp(App):
         super().__init__()
         self.store = store
         set_mode(detect_mode(self.console.color_system))
+        self.set_class(not uses_art(), "-noart")
         for theme in THEMES.values():
             self.register_theme(theme)
         saved = self.store.get_setting("theme", DEFAULT)

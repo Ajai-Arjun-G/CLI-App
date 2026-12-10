@@ -1,6 +1,6 @@
 import pytest
 
-from questlog.sprites import MODES, SPRITES, detect_mode, icon
+from questlog.sprites import MODES, SPRITES, detect_mode, glyph, icon
 
 
 def test_every_sprite_renders_in_every_mode():
@@ -10,15 +10,16 @@ def test_every_sprite_renders_in_every_mode():
     assert icon("coffee", "#000000", "#ffffff", "off").plain == ""
     assert icon("coffee", "#000000", "#ffffff", "emoji").plain == "☕"
     assert "▀" in icon("coffee", "#000000", "#ffffff", "pixel").plain
+    assert glyph("trophy") == "♛"
 
 
 def test_detect_mode(monkeypatch):
     monkeypatch.delenv("QUESTLOG_ICONS", raising=False)
-    assert detect_mode("truecolor") == "pixel"
-    assert detect_mode("256") == "pixel"
-    assert detect_mode("standard") == "ascii"
+    assert detect_mode("truecolor") == "stamp"
+    assert detect_mode("256") == "stamp"
+    assert detect_mode("standard") == "stamp"
     assert detect_mode(None) == "ascii"
     monkeypatch.setenv("QUESTLOG_ICONS", "emoji")
     assert detect_mode(None) == "emoji"
     monkeypatch.setenv("QUESTLOG_ICONS", "nonsense")
-    assert detect_mode("truecolor") == "pixel"
+    assert detect_mode("truecolor") == "stamp"

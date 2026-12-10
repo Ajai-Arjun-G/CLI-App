@@ -79,7 +79,7 @@ async def test_save_up_and_hud_level(store):
         await pilot.press("s")
         await pilot.pause()
         assert store.saving_for()["id"] == prize_id
-        assert "LV 1" in str(app.query_one("#hud-level").render())
+        assert "Lv 1" in str(app.query_one("#hud-level").render())
 
 
 async def test_tick_task_from_home_and_enjoy_reward(store):
